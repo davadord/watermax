@@ -11,6 +11,7 @@ Al terminar imprime IDs y credenciales listos para JMeter.
 
 Requiere: pip install Faker
 """
+import os
 import sys
 import random
 from datetime import date, timedelta
@@ -270,12 +271,21 @@ def _get_tecnico():
     return t
 
 
+def _clave_inicial():
+    """Lee la contraseña de las cuentas iniciales desde el entorno (nunca del código)."""
+    clave = os.environ.get("WATERMAX_INITIAL_PASSWORD", "")
+    if len(clave) < 8:
+        print("ERROR: define WATERMAX_INITIAL_PASSWORD (mínimo 8 caracteres) antes de ejecutar este script.")
+        sys.exit(1)
+    return clave
+
+
 def _ensure_4th_user():
     if not db.session.execute(
         select(Usuario).where(Usuario.email == "tecnico2@watermax.ec")
     ).scalars().first():
         u = Usuario(nombre="Técnico 2 Watermax", email="tecnico2@watermax.ec", rol="tecnico")
-        u.set_password("***CLAVE-RETIRADA***")
+        u.set_password(_clave_inicial())
         db.session.add(u)
         db.session.flush()
         print("Usuario tecnico2@watermax.ec creado.")
@@ -311,10 +321,10 @@ def _print_summary():
     print(f"  Zona Norte (PDF test)   : id={pdf_id} - {pdf_count} equipos")
     print()
     print("  Credenciales - 4 threads JMeter:")
-    print("    Thread 1  admin@watermax.ec     / ***CLAVE-RETIRADA***")
-    print("    Thread 2  admin2@watermax.ec    / ***CLAVE-RETIRADA***")
-    print("    Thread 3  tecnico@watermax.ec   / ***CLAVE-RETIRADA***")
-    print("    Thread 4  tecnico2@watermax.ec  / ***CLAVE-RETIRADA***")
+    print("    Thread 1  admin@watermax.ec     / <WATERMAX_INITIAL_PASSWORD>")
+    print("    Thread 2  admin2@watermax.ec    / <WATERMAX_INITIAL_PASSWORD>")
+    print("    Thread 3  tecnico@watermax.ec   / <WATERMAX_INITIAL_PASSWORD>")
+    print("    Thread 4  tecnico2@watermax.ec  / <WATERMAX_INITIAL_PASSWORD>")
     print()
     print("  Endpoints:")
     print("    POST /auth/login")

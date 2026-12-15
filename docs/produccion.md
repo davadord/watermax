@@ -159,9 +159,13 @@ En la consola de PythonAnywhere, dentro del repositorio:
 ```bash
 cd ~/watermax
 source venv/bin/activate
+export WATERMAX_INITIAL_PASSWORD='<clave-segura>'
 python setup_db.py
+unset WATERMAX_INITIAL_PASSWORD
 flask db stamp head
 ```
+
+`setup_db.py` toma la contraseña de las cuentas iniciales de `WATERMAX_INITIAL_PASSWORD` (mínimo 8 caracteres) y no corre sin ella. Cámbiala desde Perfil después del primer ingreso.
 
 ### ¿Por qué este orden?
 

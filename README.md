@@ -78,7 +78,7 @@ Resumen del flujo recomendado:
 
 1. Preparar servidor Linux o PythonAnywhere con Python 3.13 y MySQL
 2. Instalar dependencias del proyecto
-3. Definir variables de entorno `SECRET_KEY` y `DATABASE_URL`
+3. Definir variables de entorno `SECRET_KEY`, `DATABASE_URL` y `WATERMAX_INITIAL_PASSWORD` (contraseña de las cuentas iniciales, mínimo 8 caracteres)
 4. Ejecutar `python setup_db.py`
 5. Ejecutar `flask db stamp head`
 6. Apuntar el WSGI a `wsgi.py`

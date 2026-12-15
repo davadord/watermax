@@ -1,11 +1,14 @@
 """
 Ejecutar una sola vez para crear las tablas e insertar datos iniciales.
-Uso: python setup_db.py
+Uso: WATERMAX_INITIAL_PASSWORD=<clave> python setup_db.py
 
 IMPORTANTE: Después de ejecutar este script por primera vez, ejecuta:
     flask db stamp head
 para que Alembic registre las migraciones como ya aplicadas.
 """
+import os
+import sys
+
 from sqlalchemy import select
 from app import create_app, db
 from app.models.user import Usuario
@@ -13,6 +16,16 @@ from app.models.client import Zona
 from app.models.equipment import TipoEquipo, Componente, TipoEquipoComponente
 
 app = create_app("development")
+
+
+def _clave_inicial():
+    """Lee la contraseña de las cuentas iniciales desde el entorno (nunca del código)."""
+    clave = os.environ.get("WATERMAX_INITIAL_PASSWORD", "")
+    if len(clave) < 8:
+        print("ERROR: define WATERMAX_INITIAL_PASSWORD (mínimo 8 caracteres) antes de ejecutar este script.")
+        sys.exit(1)
+    return clave
+
 
 # (nombre, intervalo_nominal en meses)
 COMPONENTES = [
@@ -87,6 +100,7 @@ def _get_or_create_tipo(nombre, marca, comps_map, comp_nombres):
 
 
 with app.app_context():
+    clave_inicial = _clave_inicial()
     db.create_all()
     print("Tablas verificadas.")
 
@@ -97,7 +111,7 @@ with app.app_context():
     ]:
         if not db.session.execute(select(Usuario).where(Usuario.email == email)).scalars().first():
             u = Usuario(nombre=nombre, email=email, rol=rol)
-            u.set_password("***CLAVE-RETIRADA***")
+            u.set_password(clave_inicial)
             db.session.add(u)
             print(f"  + Usuario: {email}")
 
@@ -115,9 +129,7 @@ with app.app_context():
 
     db.session.commit()
     print("\nDatos iniciales listos.")
-    print("\nCredenciales:")
-    print("  admin@watermax.ec     / ***CLAVE-RETIRADA***  (propietario)")
-    print("  admin2@watermax.ec    / ***CLAVE-RETIRADA***  (administrativo)")
-    print("  tecnico@watermax.ec   / ***CLAVE-RETIRADA***  (tecnico)")
+    print("\nCuentas creadas: admin@watermax.ec (propietario), admin2@watermax.ec (administrativo),")
+    print("tecnico@watermax.ec (tecnico). Contraseña: la que definiste en WATERMAX_INITIAL_PASSWORD.")
     print("\n--- PASO SIGUIENTE ---")
     print("Ejecuta: flask db stamp head")

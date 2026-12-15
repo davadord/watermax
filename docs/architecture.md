@@ -350,6 +350,6 @@ flask db upgrade
 
 | Email | Rol | Clave |
 |-------|-----|-------|
-| admin@watermax.ec | propietario | ***CLAVE-RETIRADA*** |
-| admin2@watermax.ec | administrativo | ***CLAVE-RETIRADA*** |
-| tecnico@watermax.ec | tecnico | ***CLAVE-RETIRADA*** |
+| admin@watermax.ec | propietario | (variable `WATERMAX_INITIAL_PASSWORD`) |
+| admin2@watermax.ec | administrativo | (variable `WATERMAX_INITIAL_PASSWORD`) |
+| tecnico@watermax.ec | tecnico | (variable `WATERMAX_INITIAL_PASSWORD`) |
