@@ -1,0 +1,22 @@
+<ul class="wm-coti-opciones" role="list">
+  {% for c in clientes %}
+  <li>
+    <button type="button" class="wm-coti-opcion"
+            hx-post="{{ url_for('cotizador.elegir_cliente') }}" hx-vals='{"cliente_id": "{{ c.id }}"}'
+            hx-target="#seccion-cliente" hx-swap="outerHTML">
+      <span>{{ c.nombre }}</span>
+    </button>
+  </li>
+  {% endfor %}
+  {% if q %}
+  <li>
+    <button type="button" class="wm-coti-opcion is-nuevo"
+            hx-post="{{ url_for('cotizador.crear_cliente') }}" hx-vals='{{ {"nombre": q}|tojson }}'
+            hx-target="#seccion-cliente" hx-swap="outerHTML">
+      <span>+ Crear «{{ q }}»</span>
+    </button>
+  </li>
+  {% elif not clientes %}
+  <li class="text-muted small py-2">Escribe el nombre del cliente para buscarlo o crearlo.</li>
+  {% endif %}
+</ul>

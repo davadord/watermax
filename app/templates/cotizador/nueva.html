@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Nueva cotización — Watermax{% endblock %}
+{% block content %}
+<div id="pantalla" class="wm-coti"
+     hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'
+     hx-sync="#pantalla:queue all">
+
+  <header class="wm-coti-head">
+    <div>
+      <h1 class="h4 mb-0">Nueva cotización</h1>
+      <div class="text-muted small">
+        Hoy, {{ hoy.day }}/{{ '%02d' % hoy.month }}/{{ hoy.year }} · válida {{ datos.vigencia_dias }} días
+        · se guarda sola mientras la armas
+      </div>
+    </div>
+    <div class="wm-coti-head-links">
+      <a href="{{ url_for('cotizador.productos') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-box-seam"></i> Catálogo
+      </a>
+      <button type="button" class="btn btn-outline-danger btn-sm"
+              hx-post="{{ url_for('cotizador.descartar_borrador') }}"
+              hx-confirm="¿Borrar lo que llevas y empezar otra cotización?">
+        <i class="bi bi-arrow-counterclockwise"></i> Empezar de nuevo
+      </button>
+    </div>
+  </header>
+
+  <section class="wm-coti-card" aria-labelledby="t-cliente">
+    <h2 id="t-cliente" class="wm-coti-step">1 · Cliente</h2>
+    {% include "cotizador/_cliente.html" %}
+  </section>
+
+  <section class="wm-coti-card" aria-labelledby="t-productos">
+    <h2 id="t-productos" class="wm-coti-step">2 · Productos</h2>
+    {% include "cotizador/_lineas.html" %}
+
+    <div class="wm-coti-add">
+      <label for="buscar-producto" class="form-label small text-muted mb-1">
+        Agregar producto (toca para sumarlo)
+      </label>
+      <input type="search" id="buscar-producto" name="q" class="form-control"
+             placeholder="Buscar por código o nombre" autocomplete="off"
+             hx-get="{{ url_for('cotizador.buscar_productos') }}"
+             hx-trigger="input changed delay:300ms, search"
+             hx-target="#productos-resultados" hx-sync="this:replace">
+      <div id="productos-resultados">
+        {% include "cotizador/_productos_resultados.html" %}
+      </div>
+
+      <details class="wm-coti-libre">
+        <summary>+ Línea libre (escrita a mano)</summary>
+        <form class="row g-2 mt-1"
+              hx-post="{{ url_for('cotizador.agregar_linea') }}"
+              hx-target="#lineas" hx-swap="outerHTML"
+              hx-on::after-request="if(event.detail.successful) this.reset()">
+          <div class="col-12 col-sm-7">
+            <input type="text" name="descripcion" class="form-control" required maxlength="200"
+                   placeholder="Descripción, ej. Instalación">
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="input-group">
+              <span class="input-group-text">$</span>
+              <input type="text" name="precio" class="form-control" inputmode="decimal" placeholder="0 = incluido">
+            </div>
+          </div>
+          <div class="col-6 col-sm-2 d-grid">
+            <button class="btn btn-outline-primary" type="submit">Agregar</button>
+          </div>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <section class="wm-coti-card" aria-labelledby="t-totales">
+    <h2 id="t-totales" class="wm-coti-step">3 · Totales (automáticos)</h2>
+    {% include "cotizador/_totales.html" %}
+  </section>
+
+  <section class="wm-coti-card">
+    <details class="wm-coti-mas" {% if datos.att or datos.subtitulo or datos.nota or datos.terminos_pago %}open{% endif %}>
+      <summary class="wm-coti-step mb-0">Más datos <span class="text-muted fw-normal small">(opcional)</span></summary>
+      <form class="mt-3" hx-post="{{ url_for('cotizador.cambiar_datos') }}"
+            hx-trigger="change" hx-target="#totales" hx-swap="outerHTML">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label" for="att">Att.</label>
+            <input id="att" name="att" class="form-control" maxlength="120" value="{{ datos.att }}"
+                   placeholder="Ej. Sr. Álvaro Vega">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="vigencia_dias">Vigencia (días)</label>
+            <input id="vigencia_dias" name="vigencia_dias" class="form-control" type="number" min="1" max="365"
+                   inputmode="numeric" value="{{ datos.vigencia_dias }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="subtitulo">Subtítulo</label>
+            <input id="subtitulo" name="subtitulo" class="form-control" maxlength="120" value="{{ datos.subtitulo }}"
+                   placeholder="Ej. MANTENIMIENTO DE SISTEMA DE AGUA">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="terminos_pago">Términos de pago</label>
+            <div class="wm-coti-chips" role="group" aria-label="Textos frecuentes">
+              {% for t in terminos %}
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-termino="{{ t }}">{{ t }}</button>
+              {% endfor %}
+            </div>
+            <textarea id="terminos_pago" name="terminos_pago" class="form-control" rows="3" maxlength="1000"
+                      placeholder="Un término por renglón">{{ datos.terminos_pago }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="nota">Nota</label>
+            <textarea id="nota" name="nota" class="form-control" rows="2" maxlength="1000">{{ datos.nota }}</textarea>
+          </div>
+        </div>
+      </form>
+    </details>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/htmx-2.0.11.min.js') }}"></script>
+<script>
+  // Toque en un texto frecuente: lo agrega como renglón y guarda.
+  document.querySelectorAll('[data-termino]').forEach(function (boton) {
+    boton.addEventListener('click', function () {
+      var area = document.getElementById('terminos_pago');
+      var texto = boton.dataset.termino;
+      if (area.value.split('\n').indexOf(texto) === -1) {
+        area.value = (area.value.trim() ? area.value.trim() + '\n' : '') + texto;
+        area.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  });
+</script>
+{% endblock %}

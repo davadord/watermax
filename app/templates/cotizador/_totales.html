@@ -1,0 +1,41 @@
+<div id="totales" class="wm-coti-totales" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <form hx-post="{{ url_for('cotizador.cambiar_datos') }}" hx-trigger="change"
+        hx-target="#totales" hx-swap="outerHTML">
+    <dl class="wm-coti-cuentas">
+      {% if totales.descuento_monto %}
+      <dt>Suma</dt><dd>{{ totales.suma_lineas|dinero }}</dd>
+      {% endif %}
+      <dt>
+        <span>Descuento</span>
+        <select name="descuento_tipo" class="form-select form-select-sm d-inline-block w-auto" aria-label="Tipo de descuento">
+          <option value="monto" {% if datos.descuento_tipo == 'monto' %}selected{% endif %}>$</option>
+          <option value="porcentaje" {% if datos.descuento_tipo == 'porcentaje' %}selected{% endif %}>%</option>
+        </select>
+      </dt>
+      <dd>
+        <input type="text" name="descuento_valor" value="{{ datos.descuento_valor if datos.descuento_valor != '0' else '' }}"
+               inputmode="decimal" class="form-control form-control-sm text-end" placeholder="0" aria-label="Descuento">
+        {% if totales.descuento_monto and datos.descuento_tipo == 'porcentaje' %}
+          <div class="small text-muted">− {{ totales.descuento_monto|dinero }}</div>
+        {% endif %}
+      </dd>
+      <dt>Subtotal</dt><dd>{{ totales.subtotal|dinero }}</dd>
+      <dt>
+        <span>IVA</span>
+        <input type="text" name="iva" value="{{ datos.iva|replace('.00', '') }}" inputmode="decimal"
+               class="form-control form-control-sm d-inline-block wm-coti-iva" aria-label="Porcentaje de IVA"> %
+      </dt>
+      <dd>{{ totales.iva_monto|dinero }}</dd>
+      <dt class="wm-coti-total">Total</dt><dd class="wm-coti-total">{{ totales.total|dinero }}</dd>
+    </dl>
+  </form>
+  <div class="d-grid mt-3">
+    <button type="button" class="btn btn-primary btn-lg" disabled>
+      Generar cotización
+    </button>
+    <div class="small text-muted text-center mt-2">
+      {% if faltan %}Falta {{ faltan|join(' y ') }}.
+      {% else %}Lista. El número, el PDF y el envío por WhatsApp llegan en la próxima versión.{% endif %}
+    </div>
+  </div>
+</div>

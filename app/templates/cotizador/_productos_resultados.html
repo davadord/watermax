@@ -1,0 +1,21 @@
+<ul class="wm-coti-opciones" role="list">
+  {% for p in sugeridos %}
+  <li>
+    <button type="button" class="wm-coti-opcion"
+            hx-post="{{ url_for('cotizador.agregar_linea') }}" hx-vals='{"producto_id": "{{ p.id }}"}'
+            hx-target="#lineas" hx-swap="outerHTML">
+      <span>{{ p.nombre }} <span class="wm-cat-code">{{ p.codigo }}</span></span>
+      <span class="wm-coti-precio">
+        {% if p.precio_referencia is none %}sin precio{% elif p.precio_referencia == 0 %}incluido{% else %}{{ p.precio_referencia|dinero }}{% endif %}
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+      </span>
+    </button>
+  </li>
+  {% else %}
+  <li class="text-muted small py-2">
+    {% if q %}Ningún producto coincide con «{{ q }}». Usa una línea libre o
+    {% else %}El catálogo está vacío.{% endif %}
+    <a href="{{ url_for('cotizador.nuevo_producto') }}">crea el producto</a>.
+  </li>
+  {% endfor %}
+</ul>

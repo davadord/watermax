@@ -1,0 +1,48 @@
+<div id="lineas" class="wm-coti-lineas">
+  {% for l in datos.lineas %}
+  {% set i = loop.index0 %}
+  {% set url = url_for('cotizador.cambiar_linea', indice=i) %}
+  <article class="wm-coti-linea">
+    <div class="wm-coti-linea-top">
+      <div class="wm-coti-linea-nombre">
+        <strong>{{ l.descripcion }}</strong>
+        {% if l.codigo %}<span class="wm-cat-code">{{ l.codigo }}</span>{% endif %}
+        {% if l.sublineas %}<div class="text-muted small wm-coti-sub">{{ l.sublineas }}</div>{% endif %}
+      </div>
+      <div class="wm-coti-linea-total">
+        {% if totales.lineas[i] == 0 %}incluido{% else %}{{ totales.lineas[i]|dinero }}{% endif %}
+      </div>
+    </div>
+    <div class="wm-coti-linea-ctrl">
+      <div class="wm-coti-cant" role="group" aria-label="Cantidad">
+        <button type="button" class="btn btn-outline-secondary" aria-label="Uno menos"
+                hx-post="{{ url }}" hx-vals='{"accion": "menos"}' hx-target="#lineas" hx-swap="outerHTML">−</button>
+        <input type="text" name="cantidad" value="{{ l.cantidad }}" inputmode="decimal" class="form-control text-center"
+               aria-label="Cantidad" hx-post="{{ url }}" hx-trigger="change" hx-target="#lineas" hx-swap="outerHTML">
+        <button type="button" class="btn btn-outline-secondary" aria-label="Uno más"
+                hx-post="{{ url }}" hx-vals='{"accion": "mas"}' hx-target="#lineas" hx-swap="outerHTML">+</button>
+      </div>
+      <div class="input-group wm-coti-pu">
+        <span class="input-group-text px-2">× $</span>
+        <input type="text" name="precio" value="{{ l.precio }}" inputmode="decimal" class="form-control"
+               aria-label="Precio unitario" hx-post="{{ url }}" hx-trigger="change" hx-target="#lineas" hx-swap="outerHTML">
+      </div>
+      <button type="button" class="btn btn-outline-danger wm-coti-quitar" aria-label="Quitar {{ l.descripcion }}"
+              hx-post="{{ url }}" hx-vals='{"accion": "quitar"}' hx-target="#lineas" hx-swap="outerHTML">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <details class="wm-coti-editar">
+      <summary>Editar texto</summary>
+      <form hx-post="{{ url }}" hx-trigger="change" hx-target="#lineas" hx-swap="outerHTML" class="mt-2">
+        <input type="text" name="descripcion" value="{{ l.descripcion }}" class="form-control mb-2"
+               maxlength="200" aria-label="Descripción">
+        <textarea name="sublineas" class="form-control" rows="3" aria-label="Detalle bajo el nombre"
+                  placeholder="Un renglón por línea">{{ l.sublineas }}</textarea>
+      </form>
+    </details>
+  </article>
+  {% else %}
+  <p class="text-muted small mb-2">Aún no hay productos. Toca uno de la lista de abajo.</p>
+  {% endfor %}
+</div>
