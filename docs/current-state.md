@@ -176,7 +176,7 @@ Nuevo módulo dentro de la misma app, en sprints de una semana (plan y reglas de
 |--------|---------|--------|
 | C0 | Guía de Claude Code; scripts de datos de prueba bloqueados salvo `WATERMAX_PERMITIR_SEED=si` | Hecho |
 | C1 | 7 tablas nuevas (migración `7a3c91e5d2b4`), catálogo de productos con foto, «mantener sesión abierta» 30 días | Hecho |
-| C2 | Pantalla única de cotización (htmx) y borradores | Pendiente |
+| C2 | Pantalla única de cotización (htmx) y borrador automático | Hecho (sin número ni PDF) |
 | C3 | PDF con membrete y número DDMMAA-n | Pendiente |
 | C4 | Historial, estados y enlace público | Pendiente |
 | C5 | PWA + APK (Bubblewrap/TWA) | Pendiente |

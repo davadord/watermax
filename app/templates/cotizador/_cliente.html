@@ -1,0 +1,24 @@
+<div id="seccion-cliente">
+{% if cliente %}
+  <div class="wm-coti-cliente">
+    <div>
+      <strong>{{ cliente.nombre }}</strong>
+      {% if not cliente.identificador.startswith('SINDOC-') %}
+        <div class="text-muted small">{{ cliente.tipo_identificador }} {{ cliente.identificador }}</div>
+      {% endif %}
+    </div>
+    <button type="button" class="btn btn-link"
+            hx-post="{{ url_for('cotizador.elegir_cliente') }}" hx-vals='{"cliente_id": ""}'
+            hx-target="#seccion-cliente" hx-swap="outerHTML">Cambiar</button>
+  </div>
+{% else %}
+  <input type="search" name="q" class="form-control" id="buscar-cliente"
+         placeholder="Buscar o escribir uno nuevo" autocomplete="off" aria-label="Buscar cliente"
+         hx-get="{{ url_for('cotizador.buscar_clientes') }}"
+         hx-trigger="input changed delay:300ms, search"
+         hx-target="#clientes-resultados" hx-sync="this:replace">
+  <div id="clientes-resultados">
+    {% with clientes=recientes, q='' %}{% include "cotizador/_clientes_resultados.html" %}{% endwith %}
+  </div>
+{% endif %}
+</div>

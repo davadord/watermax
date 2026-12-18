@@ -140,6 +140,18 @@ Rutas (sprint C1, catálogo):
 - `POST /cotizador/productos/<id>/estado` — activa o desactiva (no se borra: puede estar en cotizaciones viejas)
 - `GET /cotizador/productos/<id>/foto` — foto JPEG guardada en la base (máx. 1200 px)
 
+Rutas (sprint C2, pantalla única con htmx; cada una guarda el borrador y devuelve un fragmento):
+- `GET /cotizador/` — pantalla única (cliente, productos, totales, «Más datos»)
+- `GET /cotizador/clientes/buscar?q=` y `GET /cotizador/productos/buscar?q=` — listas para tocar
+- `POST /cotizador/borrador/cliente`, `/borrador/cliente/nuevo` — elegir o crear cliente (`SINDOC-AAAAMMDD-n`)
+- `POST /cotizador/borrador/lineas`, `/borrador/lineas/<i>` — agregar, − / +, precio, texto, quitar
+- `POST /cotizador/borrador/datos` — descuento, IVA y «Más datos»; `POST /cotizador/borrador/descartar`
+
+Los fragmentos de líneas y cliente traen también `#totales` con `hx-swap-oob`. htmx 2.0.11 está
+en `app/static/vendor/` y solo se carga en esta pantalla. CSRF viaja en el encabezado `X-CSRFToken`.
+El cálculo vive en `app/services/calculo_cotizacion.py` (funciones puras, probadas con cotizaciones
+reales) y el borrador en `app/services/borrador_service.py`.
+
 Servicio: `app/services/catalogo_service.py` (código sugerido, lectura de precios con coma o punto,
 reducción de fotos con Pillow, lista «más usados»).
 

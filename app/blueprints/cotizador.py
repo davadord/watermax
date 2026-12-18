@@ -1,5 +1,7 @@
 """
-Blueprint del Cotizador. Sprint 1: catálogo de productos (RF-02, RF-03).
+Blueprint del Cotizador.
+Sprint 1: catálogo de productos (RF-02, RF-03).
+Sprint 2: pantalla única con htmx y borrador automático (RF-04 a RF-10).
 
 Acceso: roles propietario y administrativo (Carlos y sus hijas, cada uno con
 su cuenta; decisión del 18-dic-2026). Los técnicos no cotizan.
@@ -7,14 +9,17 @@ su cuenta; decisión del 18-dic-2026). Los técnicos no cotizan.
 from flask import (
     Blueprint, Response, abort, flash, redirect, render_template, request, url_for,
 )
-from flask_login import login_required
+from flask_login import current_user, login_required
 from sqlalchemy import or_, select
 
 from app import db
+from app.models.client import Cliente
 from app.models.cotizacion import FotoProducto, Producto
+from app.services import borrador_service as bs
+from app.services.calculo_cotizacion import formato_dinero
 from app.services.catalogo_service import (
     FotoInvalida, codigo_en_uso, leer_precio, normalizar_codigo, reducir_foto,
-    sugerir_codigo,
+    productos_mas_usados, sugerir_codigo,
 )
 from app.utils.decorators import role_required
 
@@ -167,3 +172,180 @@ def _guardar_producto(producto):
         else:
             producto.foto = FotoProducto(contenido=datos_foto, tipo_contenido="image/jpeg")
     return True
+
+
+# ── Sprint 2: pantalla única ───────────────────────────────────────────────
+#
+# Cada toque llama al servidor con htmx; el servidor cambia el borrador, lo
+# guarda y devuelve el pedazo de pantalla que cambió. Los totales se calculan
+# solo aquí (calculo_cotizacion), así hay una sola fuente de verdad.
+
+@cotizador_bp.app_template_filter("dinero")
+def _filtro_dinero(valor):
+    return formato_dinero(valor)
+
+
+def _contexto(datos):
+    cliente = db.session.get(Cliente, datos["cliente_id"]) if datos.get("cliente_id") else None
+    return {
+        "datos": datos,
+        "cliente": cliente,
+        "totales": bs.totales(datos),
+        "faltan": (["el cliente"] if cliente is None else [])
+                  + (["al menos un producto"] if not datos["lineas"] else []),
+    }
+
+
+def _borrador():
+    borrador = bs.borrador_de(current_user.id)
+    return borrador, bs.leer(borrador)
+
+
+def _responder(plantilla, datos, **extra):
+    """Devuelve el fragmento pedido y, fuera de banda, los totales actualizados."""
+    contexto = _contexto(datos) | extra
+    html = render_template(plantilla, **contexto)
+    if plantilla != "cotizador/_totales.html":
+        html += render_template("cotizador/_totales.html", oob=True, **contexto)
+    return html
+
+
+def _sugeridos(q=""):
+    if q:
+        patron = f"%{q}%"
+        return db.session.execute(
+            select(Producto).where(Producto.activo.is_(True), or_(
+                Producto.nombre.ilike(patron), Producto.codigo.ilike(patron),
+                Producto.modelo.ilike(patron), Producto.marca.ilike(patron),
+            )).order_by(Producto.orden_fijado.is_(None), Producto.orden_fijado, Producto.nombre)
+            .limit(12)
+        ).scalars().all()
+    lista = productos_mas_usados(limite=8)
+    if len(lista) < 8:  # catálogo nuevo: completa con los demás activos
+        ids = [p.id for p in lista]
+        consulta = select(Producto).where(Producto.activo.is_(True)).order_by(Producto.nombre)
+        if ids:
+            consulta = consulta.where(Producto.id.not_in(ids))
+        lista += db.session.execute(consulta.limit(8 - len(lista))).scalars().all()
+    return lista
+
+
+@cotizador_bp.route("/")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def nueva():
+    _, datos = _borrador()
+    return render_template(
+        "cotizador/nueva.html",
+        sugeridos=_sugeridos(),
+        recientes=bs.clientes_recientes(),
+        terminos=bs.terminos_frecuentes(),
+        hoy=bs.hoy_ecuador(),
+        **_contexto(datos),
+    )
+
+
+@cotizador_bp.route("/clientes/buscar")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def buscar_clientes():
+    q = request.args.get("q", "").strip()
+    lista = bs.buscar_clientes(q) if q else bs.clientes_recientes()
+    return render_template("cotizador/_clientes_resultados.html", clientes=lista, q=q)
+
+
+@cotizador_bp.route("/borrador/cliente", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def elegir_cliente():
+    borrador, datos = _borrador()
+    cliente_id = request.form.get("cliente_id", "")
+    cliente = db.session.get(Cliente, int(cliente_id)) if cliente_id.isdigit() else None
+    datos["cliente_id"] = cliente.id if cliente and cliente.activo else None
+    bs.guardar(borrador, datos)
+    return _responder("cotizador/_cliente.html", datos, recientes=bs.clientes_recientes())
+
+
+@cotizador_bp.route("/borrador/cliente/nuevo", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def crear_cliente():
+    borrador, datos = _borrador()
+    try:
+        cliente = bs.crear_cliente_rapido(request.form.get("nombre", ""))
+    except ValueError:
+        return _responder("cotizador/_cliente.html", datos, recientes=bs.clientes_recientes())
+    datos["cliente_id"] = cliente.id
+    bs.guardar(borrador, datos)
+    return _responder("cotizador/_cliente.html", datos)
+
+
+@cotizador_bp.route("/productos/buscar")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def buscar_productos():
+    q = request.args.get("q", "").strip()
+    return render_template("cotizador/_productos_resultados.html", sugeridos=_sugeridos(q), q=q)
+
+
+@cotizador_bp.route("/borrador/lineas", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def agregar_linea():
+    borrador, datos = _borrador()
+    producto_id = request.form.get("producto_id", "")
+    if producto_id.isdigit():
+        producto = db.session.get(Producto, int(producto_id))
+        if producto and producto.activo:
+            bs.agregar_producto(datos, producto)
+    else:
+        bs.agregar_libre(datos, request.form.get("descripcion"), request.form.get("precio"))
+    bs.guardar(borrador, datos)
+    return _responder("cotizador/_lineas.html", datos)
+
+
+@cotizador_bp.route("/borrador/lineas/<int:indice>", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def cambiar_linea(indice):
+    borrador, datos = _borrador()
+    accion = request.form.get("accion")
+    if accion == "mas":
+        bs.cambiar_cantidad(datos, indice, delta=1)
+    elif accion == "menos":
+        bs.cambiar_cantidad(datos, indice, delta=-1)
+    elif accion == "quitar":
+        bs.quitar_linea(datos, indice)
+    else:
+        if "precio" in request.form:
+            bs.cambiar_precio(datos, indice, request.form["precio"])
+        if "descripcion" in request.form or "sublineas" in request.form:
+            bs.cambiar_texto_linea(datos, indice, request.form.get("descripcion"),
+                                   request.form.get("sublineas"))
+        if "cantidad" in request.form:
+            bs.cambiar_cantidad(datos, indice, valor=request.form["cantidad"])
+    bs.guardar(borrador, datos)
+    return _responder("cotizador/_lineas.html", datos)
+
+
+@cotizador_bp.route("/borrador/datos", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def cambiar_datos():
+    borrador, datos = _borrador()
+    bs.cambiar_datos(datos, request.form)
+    bs.guardar(borrador, datos)
+    return _responder("cotizador/_totales.html", datos)
+
+
+@cotizador_bp.route("/borrador/descartar", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def descartar_borrador():
+    borrador, _ = _borrador()
+    bs.descartar(borrador)
+    flash("Empezaste una cotización nueva.", "info")
+    destino = url_for("cotizador.nueva")
+    if request.headers.get("HX-Request"):
+        return Response(status=204, headers={"HX-Redirect": destino})
+    return redirect(destino)
