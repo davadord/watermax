@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, field_value %}
+{% block title %}{% if producto %}Editar producto{% else %}Nuevo producto{% endif %} — Watermax{% endblock %}
+{% block content %}
+
+{% call page_header(
+    (producto and "Editar producto") or "Nuevo producto",
+    subtitle=(producto and producto.nombre) or "Lo que cargues aquí aparece al armar una cotización.",
+    icon="box-seam",
+    breadcrumb=[("Catálogo", url_for('cotizador.productos')),
+                ((producto and "Editar") or "Nuevo", None)]) %}
+{% endcall %}
+
+<div class="row">
+  <div class="col-lg-8">
+    <form method="POST" enctype="multipart/form-data" class="wm-form-card" novalidate data-autofocus>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="mb-3">
+        <label class="form-label required" for="nombre">Nombre</label>
+        <input type="text" id="nombre" name="nombre" class="form-control form-control-lg"
+               value="{{ field_value('nombre', producto.nombre if producto else '') }}"
+               required aria-required="true" maxlength="150" autocomplete="off"
+               placeholder="Ej. Purificador de agua W13 con luz ultravioleta">
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-6">
+          <label class="form-label" for="codigo">Código corto</label>
+          <input type="text" id="codigo" name="codigo" class="form-control text-uppercase"
+                 value="{{ field_value('codigo', producto.codigo if producto else '') }}"
+                 maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej. W13UV">
+          <div class="form-text">Si lo dejas vacío, se sugiere a partir del nombre.</div>
+        </div>
+        <div class="col-6">
+          <label class="form-label" for="precio_referencia">Precio de referencia</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input type="text" id="precio_referencia" name="precio_referencia" class="form-control"
+                   value="{{ field_value('precio_referencia', producto.precio_referencia if producto and producto.precio_referencia is not none else '') }}"
+                   inputmode="decimal" placeholder="0.00">
+          </div>
+          <div class="form-text">0 = incluido sin costo.</div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="sublineas">Detalle bajo el nombre <span class="text-muted small">(opcional)</span></label>
+        <textarea id="sublineas" name="sublineas" class="form-control" rows="4"
+                  placeholder="Un renglón por línea. Ej.:&#10;Modelo: W13 con UV&#10;1) Prefiltro sedimentos 1 micra&#10;2) Carbón activado granulado">{{ field_value('sublineas', producto.sublineas if producto else '') }}</textarea>
+        <div class="form-text">Se copia a la cotización y ahí se puede cambiar.</div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-sm-4">
+          <label class="form-label" for="medida">Medida</label>
+          <input type="text" id="medida" name="medida" class="form-control" maxlength="60"
+                 value="{{ field_value('medida', producto.medida if producto else '') }}" placeholder='Ej. 10"'>
+        </div>
+        <div class="col-sm-4">
+          <label class="form-label" for="marca">Marca</label>
+          <input type="text" id="marca" name="marca" class="form-control" maxlength="60"
+                 value="{{ field_value('marca', producto.marca if producto else '') }}">
+        </div>
+        <div class="col-sm-4">
+          <label class="form-label" for="modelo">Modelo</label>
+          <input type="text" id="modelo" name="modelo" class="form-control" maxlength="60"
+                 value="{{ field_value('modelo', producto.modelo if producto else '') }}">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="orden_fijado">Posición en «más usados» <span class="text-muted small">(opcional)</span></label>
+        <input type="number" id="orden_fijado" name="orden_fijado" class="form-control" style="max-width: 140px;"
+               value="{{ field_value('orden_fijado', producto.orden_fijado if producto and producto.orden_fijado else '') }}"
+               min="1" inputmode="numeric" placeholder="Ej. 1">
+        <div class="form-text">Los productos con número salen primero al cotizar, en ese orden.</div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="foto">Foto <span class="text-muted small">(opcional)</span></label>
+        {% if producto and producto.foto %}
+          <div class="d-flex align-items-center gap-3 mb-2">
+            <img src="{{ url_for('cotizador.foto_producto', id=producto.id) }}" alt="Foto actual"
+                 class="rounded border" style="width: 96px; height: 96px; object-fit: cover;">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="quitar_foto" name="quitar_foto" value="1">
+              <label class="form-check-label" for="quitar_foto">Quitar foto</label>
+            </div>
+          </div>
+        {% endif %}
+        <input type="file" id="foto" name="foto" class="form-control" accept="image/*">
+        <div class="form-text">Puedes tomarla con el celular. Se reduce sola a 1200 px.</div>
+      </div>
+
+      <div class="wm-form-actions">
+        <button type="submit" class="btn btn-primary btn-lg"
+                data-loading-text="{{ 'Guardando…' if producto else 'Creando…' }}">
+          <i class="bi bi-check-lg" aria-hidden="true"></i> {{ "Guardar cambios" if producto else "Crear producto" }}
+        </button>
+        <a href="{{ url_for('cotizador.productos') }}" class="btn btn-light btn-lg">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

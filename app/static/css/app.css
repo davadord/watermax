@@ -260,3 +260,40 @@ body {
   @page { size: landscape; margin: 1cm; }
   .table { font-size: .8rem; }
 }
+
+/* ─── Cotizador: catálogo (pensado primero para el celular) ──────────────── */
+.wm-cat-list { display: grid; gap: .75rem; }
+.wm-cat-item {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: .75rem 1rem;
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--wm-border);
+  border-radius: .5rem;
+  padding: .85rem;
+}
+.wm-cat-item.is-inactive { opacity: .65; }
+.wm-cat-thumb {
+  width: 72px; height: 72px;
+  border-radius: .4rem;
+  background: #eef1f6;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  color: #94a3b8; font-size: 1.6rem;
+}
+.wm-cat-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.wm-cat-title { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: 1rem; }
+.wm-cat-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .8rem; color: #475569;
+  background: #f1f5f9; border-radius: .3rem; padding: .05rem .4rem;
+}
+.wm-cat-meta { color: #64748b; font-size: .88rem; margin-top: .15rem; }
+.wm-cat-price { font-weight: 600; color: #0b5f86; margin-top: .25rem; }
+.wm-cat-actions { grid-column: 1 / -1; display: flex; gap: .5rem; flex-wrap: wrap; }
+.wm-cat-actions .btn { min-height: 44px; }
+@media (min-width: 768px) {
+  .wm-cat-item { grid-template-columns: 72px minmax(0, 1fr) auto; }
+  .wm-cat-actions { grid-column: auto; }
+}

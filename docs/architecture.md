@@ -130,6 +130,23 @@ para que la app arranque correctamente en entornos sin GTK.
 
 Cada ruta PDF tiene `try/except Exception → abort(503)` para errores de generación.
 
+### `/cotizador` — `app/blueprints/cotizador.py`
+
+Solo roles `propietario` y `administrativo` (`ROLES_COTIZADOR`).
+
+Rutas (sprint C1, catálogo):
+- `GET /cotizador/productos` — lista con búsqueda `?q=` y filtro `?ver=activos|todos`
+- `GET|POST /cotizador/productos/nuevo` y `/cotizador/productos/<id>/editar`
+- `POST /cotizador/productos/<id>/estado` — activa o desactiva (no se borra: puede estar en cotizaciones viejas)
+- `GET /cotizador/productos/<id>/foto` — foto JPEG guardada en la base (máx. 1200 px)
+
+Servicio: `app/services/catalogo_service.py` (código sugerido, lectura de precios con coma o punto,
+reducción de fotos con Pillow, lista «más usados»).
+
+Modelos: `app/models/cotizacion.py` — `Producto`, `FotoProducto`, `Cotizacion`, `VersionCotizacion`,
+`LineaCotizacion`, `BorradorCotizacion`, `ConfiguracionCotizador`. Cada edición de una cotización crea
+una versión nueva; `Cotizacion.version_vigente_id` apunta a la última (FK circular creada con `use_alter`).
+
 ---
 
 ## Capa de servicios

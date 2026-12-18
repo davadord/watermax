@@ -63,7 +63,7 @@ def login():
             flash("Cuenta bloqueada temporalmente. Intenta en 15 minutos.", "danger")
         elif resultado == LOGIN_OK:
             db.session.commit()
-            login_user(user)
+            login_user(user, remember=bool(request.form.get("recordar")))
             return redirect(url_for("reports.dashboard"))
         else:
             db.session.commit()

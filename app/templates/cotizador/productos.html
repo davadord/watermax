@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, empty_state %}
+{% block title %}Catálogo del cotizador — Watermax{% endblock %}
+{% block content %}
+
+{% call page_header(
+    "Catálogo",
+    subtitle="Productos y servicios que se cotizan. El precio es una referencia: se cambia en cada cotización.",
+    icon="box-seam",
+    breadcrumb=[("Cotizador", None), ("Catálogo", None)]) %}
+  <a href="{{ url_for('cotizador.nuevo_producto') }}" class="btn btn-primary">
+    <i class="bi bi-plus-lg"></i> Nuevo producto
+  </a>
+{% endcall %}
+
+<form method="GET" class="wm-toolbar" role="search">
+  <input type="search" name="q" value="{{ q }}" class="form-control" style="max-width: 360px;"
+         placeholder="Buscar por nombre, código, marca o modelo" aria-label="Buscar producto">
+  <select name="ver" class="form-select" style="max-width: 200px;" aria-label="Mostrar"
+          onchange="this.form.submit()">
+    <option value="activos" {% if ver != 'todos' %}selected{% endif %}>Solo activos</option>
+    <option value="todos" {% if ver == 'todos' %}selected{% endif %}>Activos e inactivos</option>
+  </select>
+  <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i> Buscar</button>
+</form>
+
+{% if not productos %}
+  <div class="wm-table-card">
+    {% if q %}
+      {{ empty_state(title="Sin resultados", message="Ningún producto coincide con «" ~ q ~ "».", icon="search") }}
+    {% else %}
+      {{ empty_state(
+         title="Aún no hay productos",
+         message="Carga los purificadores, filtros y servicios que más cotizas.",
+         icon="box-seam",
+         action_label="Nuevo producto",
+         action_url=url_for('cotizador.nuevo_producto')) }}
+    {% endif %}
+  </div>
+{% else %}
+<div class="wm-cat-list">
+  {% for p in productos %}
+  <article class="wm-cat-item {% if not p.activo %}is-inactive{% endif %}">
+    <div class="wm-cat-thumb">
+      {% if p.foto %}
+        <img src="{{ url_for('cotizador.foto_producto', id=p.id) }}" alt="Foto de {{ p.nombre }}" loading="lazy">
+      {% else %}
+        <i class="bi bi-image" aria-hidden="true"></i>
+      {% endif %}
+    </div>
+    <div class="wm-cat-body">
+      <div class="wm-cat-title">
+        <strong>{{ p.nombre }}</strong>
+        <span class="wm-cat-code">{{ p.codigo }}</span>
+        {% if p.orden_fijado %}<span class="wm-status wm-status-ok"><i class="bi bi-pin-angle-fill"></i> Más usado #{{ p.orden_fijado }}</span>{% endif %}
+        {% if not p.activo %}<span class="wm-status wm-status-off">Inactivo</span>{% endif %}
+      </div>
+      {% set detalle = [p.medida, p.marca, p.modelo]|select|join(' · ') %}
+      {% if detalle %}<div class="wm-cat-meta">{{ detalle }}</div>{% endif %}
+      <div class="wm-cat-price">
+        {% if p.precio_referencia is none %}Sin precio de referencia
+        {% elif p.precio_referencia == 0 %}Incluido (sin costo)
+        {% else %}$ {{ '{:,.2f}'.format(p.precio_referencia) }}{% endif %}
+      </div>
+    </div>
+    <div class="wm-cat-actions">
+      <a href="{{ url_for('cotizador.editar_producto', id=p.id) }}" class="btn btn-outline-primary">
+        <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+      </a>
+      <form method="POST" action="{{ url_for('cotizador.cambiar_estado_producto', id=p.id, ver=ver) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-secondary">
+          {% if p.activo %}<i class="bi bi-eye-slash" aria-hidden="true"></i> Desactivar
+          {% else %}<i class="bi bi-eye" aria-hidden="true"></i> Reactivar{% endif %}
+        </button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

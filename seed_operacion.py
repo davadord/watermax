@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from faker import Faker
 
 from app import create_app, db
+from seed_guard import confirmar_seed
 from app.models.user import Usuario
 from app.models.client import Zona, Cliente
 from app.models.equipment import (
@@ -204,6 +205,7 @@ def _generar_historial(session, equipo, componentes_tipo, tecnico_ids):
 
 
 def seed():
+    confirmar_seed("seed_operacion.py")
     app = create_app()
     with app.app_context():
         tecnicos = db.session.query(Usuario).filter_by(activo=True).all()
