@@ -10,11 +10,13 @@ from flask import (
     Blueprint, Response, abort, flash, redirect, render_template, request, url_for,
 )
 from flask_login import current_user, login_required
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 
 from app import db
 from app.models.client import Cliente
-from app.models.cotizacion import FotoProducto, Producto
+from app.models.cotizacion import (
+    ConfiguracionCotizador, Cotizacion, FotoProducto, Producto, VersionCotizacion,
+)
 from app.services import borrador_service as bs
 from app.services.calculo_cotizacion import formato_dinero
 from app.services.catalogo_service import (
@@ -165,6 +167,12 @@ def _guardar_producto(producto):
     producto.orden_fijado = int(orden) if orden else None
 
     if form.get("quitar_foto") and producto.foto:
+        # Las cotizaciones que usaban esta foto quedan sin foto (no se rompen).
+        db.session.execute(
+            update(VersionCotizacion)
+            .where(VersionCotizacion.foto_producto_id == producto.foto.id)
+            .values(foto_producto_id=None)
+        )
         producto.foto = None
     if datos_foto:
         if producto.foto:
@@ -191,6 +199,7 @@ def _contexto(datos):
         "datos": datos,
         "cliente": cliente,
         "totales": bs.totales(datos),
+        "fotos": bs.fotos_disponibles(datos),
         "faltan": (["el cliente"] if cliente is None else [])
                   + (["al menos un producto"] if not datos["lineas"] else []),
     }
@@ -207,6 +216,8 @@ def _responder(plantilla, datos, **extra):
     html = render_template(plantilla, **contexto)
     if plantilla != "cotizador/_totales.html":
         html += render_template("cotizador/_totales.html", oob=True, **contexto)
+    if plantilla == "cotizador/_lineas.html":
+        html += render_template("cotizador/_fotos.html", oob=True, **contexto)
     return html
 
 
@@ -349,3 +360,113 @@ def descartar_borrador():
     if request.headers.get("HX-Request"):
         return Response(status=204, headers={"HX-Redirect": destino})
     return redirect(destino)
+
+
+# ── Sprint 3: generar, PDF y compartir ─────────────────────────────────────
+
+from app.services import cotizacion_service  # noqa: E402
+from app.services.pdf_cotizacion import generar_pdf  # noqa: E402
+
+TAMANO_MAXIMO_MEMBRETE = 5 * 1024 * 1024
+
+
+def _cotizacion_o_404(id):
+    cotizacion = db.session.get(Cotizacion, id)
+    if cotizacion is None or cotizacion.version_vigente is None:
+        abort(404)
+    return cotizacion
+
+
+@cotizador_bp.route("/generar", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def generar():
+    borrador, datos = _borrador()
+    try:
+        cotizacion = cotizacion_service.generar(borrador, current_user.id)
+    except cotizacion_service.NoSePuedeGenerar as exc:
+        flash(str(exc), "warning")
+        destino = url_for("cotizador.nueva")
+    else:
+        destino = url_for("cotizador.lista", id=cotizacion.id)
+    if request.headers.get("HX-Request"):
+        return Response(status=204, headers={"HX-Redirect": destino})
+    return redirect(destino)
+
+
+@cotizador_bp.route("/<int:id>")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def lista(id):
+    cotizacion = _cotizacion_o_404(id)
+    return render_template("cotizador/lista.html", cotizacion=cotizacion,
+                           version=cotizacion.version_vigente)
+
+
+def _nombre_pdf(cotizacion):
+    return f"COT-{cotizacion.numero}.pdf"
+
+
+@cotizador_bp.route("/<int:id>/pdf")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def pdf(id):
+    cotizacion = _cotizacion_o_404(id)
+    contenido = generar_pdf(cotizacion, cotizacion.version_vigente, ConfiguracionCotizador.actual())
+    modo = "attachment" if request.args.get("descargar") else "inline"
+    return Response(contenido, mimetype="application/pdf", headers={
+        "Content-Disposition": f'{modo}; filename="{_nombre_pdf(cotizacion)}"',
+        "Cache-Control": "private, no-store",
+    })
+
+
+@cotizador_bp.route("/configuracion", methods=["GET", "POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def configuracion():
+    conf = ConfiguracionCotizador.actual()
+    if request.method == "POST":
+        conf.lugar = (request.form.get("lugar") or "Guayaquil").strip()[:60]
+        try:
+            conf.vigencia_dias_defecto = min(max(int(request.form.get("vigencia_dias_defecto", 15)), 1), 365)
+            conf.iva_defecto = min(max(leer_precio(request.form.get("iva_defecto")) or 0, 0), 100)
+        except ValueError:
+            flash("Revisa la vigencia y el IVA: deben ser números.", "danger")
+            return render_template("cotizador/configuracion.html", conf=conf), 400
+        conf.terminos_frecuentes = (request.form.get("terminos_frecuentes") or "").strip() or None
+        for campo in ("encabezado", "pie"):
+            archivo = request.files.get(campo)
+            if archivo and archivo.filename:
+                datos = archivo.read(TAMANO_MAXIMO_MEMBRETE + 1)
+                if len(datos) > TAMANO_MAXIMO_MEMBRETE or not _es_imagen(datos):
+                    flash(f"La imagen del {campo} no es válida o pesa más de 5 MB.", "danger")
+                    return render_template("cotizador/configuracion.html", conf=conf), 400
+                setattr(conf, campo, datos)
+            elif request.form.get(f"quitar_{campo}"):
+                setattr(conf, campo, None)
+        db.session.commit()
+        flash("Configuración guardada.", "success")
+        return redirect(url_for("cotizador.configuracion"))
+    return render_template("cotizador/configuracion.html", conf=conf)
+
+
+def _es_imagen(datos):
+    from PIL import Image, UnidentifiedImageError
+    import io
+    try:
+        Image.open(io.BytesIO(datos)).verify()
+        return True
+    except (UnidentifiedImageError, OSError, SyntaxError):
+        return False
+
+
+@cotizador_bp.route("/configuracion/<campo>.png")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def imagen_membrete(campo):
+    if campo not in ("encabezado", "pie"):
+        abort(404)
+    datos = getattr(ConfiguracionCotizador.actual(), campo)
+    if not datos:
+        abort(404)
+    return Response(datos, mimetype="image/png", headers={"Cache-Control": "private, no-store"})

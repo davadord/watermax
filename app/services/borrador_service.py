@@ -51,6 +51,7 @@ def contenido_vacio():
         "subtitulo": "",
         "nota": "",
         "terminos_pago": "",
+        "foto_producto_id": None,
     }
 
 
@@ -191,6 +192,9 @@ def cambiar_datos(datos, form):
             datos["vigencia_dias"] = min(max(int(form["vigencia_dias"]), 1), 365)
         except (TypeError, ValueError):
             pass
+    if "foto_producto_id" in form:
+        valor = str(form["foto_producto_id"] or "")
+        datos["foto_producto_id"] = int(valor) if valor.isdigit() else None
     for campo, largo in (("att", 120), ("subtitulo", 120), ("nota", 1000), ("terminos_pago", 1000)):
         if campo in form:
             datos[campo] = (form[campo] or "").strip()[:largo]
@@ -203,6 +207,17 @@ def totales(datos):
         descuento_valor=datos["descuento_valor"],
         iva_porcentaje=datos["iva"],
     )
+
+
+def fotos_disponibles(datos):
+    """Fotos de los productos que están en la cotización, para elegir una (PDF)."""
+    from app.models.cotizacion import FotoProducto
+    ids = [l["producto_id"] for l in datos["lineas"] if l.get("producto_id")]
+    if not ids:
+        return []
+    return db.session.execute(
+        select(FotoProducto).where(FotoProducto.producto_id.in_(ids))
+    ).scalars().all()
 
 
 def faltantes(datos):
