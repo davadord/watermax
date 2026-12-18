@@ -16,6 +16,8 @@ alterar el listado de críticos): el marcado como [T4] al final del resumen.
 """
 
 import random
+
+from seed_guard import confirmar_seed
 from datetime import date, timedelta
 
 from app import create_app, db
@@ -380,4 +382,5 @@ def seed():
 
 
 if __name__ == "__main__":
+    confirmar_seed("seed_demo.py")
     seed()

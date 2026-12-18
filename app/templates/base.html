@@ -50,6 +50,12 @@
         </li>
         {% if is_admin %}
         <li class="nav-item">
+          <a class="nav-link {% if ep.startswith('cotizador.') %}active{% endif %}"
+             href="{{ url_for('cotizador.productos') }}">
+            <i class="bi bi-receipt"></i> Cotizador
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link {% if ep in ('admin.clientes', 'admin.nuevo_cliente', 'admin.editar_cliente') %}active{% endif %}"
              href="{{ url_for('admin.clientes') }}">
             <i class="bi bi-people-fill"></i> Clientes

@@ -23,6 +23,10 @@ except ImportError:
     print("ERROR: instala Faker →  pip install Faker")
     sys.exit(1)
 
+from seed_guard import confirmar_seed
+
+confirmar_seed("seed_jmeter.py")
+
 from app import create_app, db
 from app.models.user import Usuario
 from app.models.client import Zona, Cliente
