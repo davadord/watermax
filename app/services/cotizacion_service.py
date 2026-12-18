@@ -81,7 +81,11 @@ def _version_desde(datos, usuario_id, fecha):
 
 
 def generar(borrador, usuario_id):
-    """Crea la cotización con su versión 1 y vacía el borrador. Devuelve la cotización."""
+    """
+    Crea la cotización con su versión 1 y vacía el borrador. Si el borrador es
+    la edición de una cotización, crea su versión siguiente con fecha de hoy y
+    el mismo número (RF-15). Devuelve la cotización.
+    """
     datos = bs.leer(borrador)
     falta = bs.faltantes(datos)
     cliente = db.session.get(Cliente, datos["cliente_id"]) if datos.get("cliente_id") else None
@@ -91,6 +95,8 @@ def generar(borrador, usuario_id):
         raise NoSePuedeGenerar("Falta " + " y ".join(falta) + ".")
 
     fecha = bs.hoy_ecuador()
+    if borrador.cotizacion_id:
+        return _nueva_version(borrador, datos, usuario_id, cliente, fecha)
     for _ in range(INTENTOS_NUMERO):
         cotizacion = Cotizacion(numero=siguiente_numero(fecha), cliente_id=cliente.id)
         version = _version_desde(datos, usuario_id, fecha)
@@ -107,3 +113,24 @@ def generar(borrador, usuario_id):
         db.session.commit()
         return cotizacion
     raise NoSePuedeGenerar("No se pudo asignar el número. Intenta de nuevo.")
+
+
+def _nueva_version(borrador, datos, usuario_id, cliente, fecha):
+    cotizacion = db.session.get(Cotizacion, borrador.cotizacion_id)
+    ultima = max(v.numero_version for v in cotizacion.versiones)
+    version = _version_desde(datos, usuario_id, fecha)
+    version.numero_version = ultima + 1
+    cotizacion.versiones.append(version)
+    cotizacion.version_vigente = version
+    cotizacion.cliente_id = cliente.id
+    db.session.delete(borrador)  # la edición terminó
+    db.session.commit()
+    return cotizacion
+
+
+def cambiar_estado(cotizacion, estado):
+    from app.models.cotizacion import ESTADOS_COTIZACION
+    if estado not in ESTADOS_COTIZACION:
+        raise ValueError("Estado no válido.")
+    cotizacion.estado = estado
+    db.session.commit()

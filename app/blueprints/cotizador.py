@@ -7,7 +7,8 @@ Acceso: roles propietario y administrativo (Carlos y sus hijas, cada uno con
 su cuenta; decisión del 18-dic-2026). Los técnicos no cotizan.
 """
 from flask import (
-    Blueprint, Response, abort, flash, redirect, render_template, request, url_for,
+    Blueprint, Response, abort, flash, g, redirect, render_template, request, session,
+    url_for,
 )
 from flask_login import current_user, login_required
 from sqlalchemy import or_, select, update
@@ -15,7 +16,8 @@ from sqlalchemy import or_, select, update
 from app import db
 from app.models.client import Cliente
 from app.models.cotizacion import (
-    ConfiguracionCotizador, Cotizacion, FotoProducto, Producto, VersionCotizacion,
+    BorradorCotizacion, ConfiguracionCotizador, Cotizacion, FotoProducto, Producto,
+    VersionCotizacion, ESTADOS_COTIZACION,
 )
 from app.services import borrador_service as bs
 from app.services.calculo_cotizacion import formato_dinero
@@ -195,7 +197,10 @@ def _filtro_dinero(valor):
 
 def _contexto(datos):
     cliente = db.session.get(Cliente, datos["cliente_id"]) if datos.get("cliente_id") else None
+    borrador = g.get("borrador")
+    editando = borrador.cotizacion if borrador is not None and borrador.cotizacion_id else None
     return {
+        "editando": editando,
         "datos": datos,
         "cliente": cliente,
         "totales": bs.totales(datos),
@@ -205,8 +210,31 @@ def _contexto(datos):
     }
 
 
+CLAVE_BORRADOR = "cotizador_borrador"
+
+
 def _borrador():
-    borrador = bs.borrador_de(current_user.id)
+    """
+    El borrador que la pantalla está usando: el de una cotización nueva o el
+    de una edición. Se recuerda en la sesión para que cada toque de htmx
+    caiga en el mismo borrador.
+    """
+    borrador = None
+    borrador_id = session.get(CLAVE_BORRADOR)
+    if borrador_id:
+        borrador = db.session.get(BorradorCotizacion, borrador_id)
+        if borrador is None or borrador.usuario_id != current_user.id:
+            borrador = None
+    if borrador is None:
+        borrador = bs.borrador_de(current_user.id)
+        session[CLAVE_BORRADOR] = borrador.id
+    g.borrador = borrador
+    return borrador, bs.leer(borrador)
+
+
+def _usar_borrador(borrador):
+    session[CLAVE_BORRADOR] = borrador.id
+    g.borrador = borrador
     return borrador, bs.leer(borrador)
 
 
@@ -245,7 +273,11 @@ def _sugeridos(q=""):
 @login_required
 @role_required(*ROLES_COTIZADOR)
 def nueva():
-    _, datos = _borrador()
+    _, datos = _usar_borrador(bs.borrador_de(current_user.id))
+    return _pantalla(datos)
+
+
+def _pantalla(datos):
     return render_template(
         "cotizador/nueva.html",
         sugeridos=_sugeridos(),
@@ -354,9 +386,16 @@ def cambiar_datos():
 @role_required(*ROLES_COTIZADOR)
 def descartar_borrador():
     borrador, _ = _borrador()
-    bs.descartar(borrador)
-    flash("Empezaste una cotización nueva.", "info")
-    destino = url_for("cotizador.nueva")
+    if borrador.cotizacion_id:
+        destino = url_for("cotizador.lista", id=borrador.cotizacion_id)
+        db.session.delete(borrador)
+        db.session.commit()
+        session.pop(CLAVE_BORRADOR, None)
+        flash("Edición cancelada: la cotización quedó como estaba.", "info")
+    else:
+        bs.descartar(borrador)
+        flash("Empezaste una cotización nueva.", "info")
+        destino = url_for("cotizador.nueva")
     if request.headers.get("HX-Request"):
         return Response(status=204, headers={"HX-Redirect": destino})
     return redirect(destino)
@@ -388,6 +427,7 @@ def generar():
         flash(str(exc), "warning")
         destino = url_for("cotizador.nueva")
     else:
+        session.pop(CLAVE_BORRADOR, None)
         destino = url_for("cotizador.lista", id=cotizacion.id)
     if request.headers.get("HX-Request"):
         return Response(status=204, headers={"HX-Redirect": destino})
@@ -399,8 +439,10 @@ def generar():
 @role_required(*ROLES_COTIZADOR)
 def lista(id):
     cotizacion = _cotizacion_o_404(id)
-    return render_template("cotizador/lista.html", cotizacion=cotizacion,
-                           version=cotizacion.version_vigente)
+    return render_template(
+        "cotizador/lista.html", cotizacion=cotizacion, version=cotizacion.version_vigente,
+        enlace=url_for("enlace.ver", codigo=cotizacion.codigo_enlace, _external=True),
+    )
 
 
 def _nombre_pdf(cotizacion):
@@ -470,3 +512,94 @@ def imagen_membrete(campo):
     if not datos:
         abort(404)
     return Response(datos, mimetype="image/png", headers={"Cache-Control": "private, no-store"})
+
+
+# ── Sprint 4: historial, duplicar, editar y estados ────────────────────────
+
+from datetime import date as _date  # noqa: E402
+
+from sqlalchemy import func  # noqa: E402
+
+TAMANO_PAGINA_HISTORIAL = 40
+
+
+def _fecha_param(nombre):
+    try:
+        return _date.fromisoformat(request.args.get(nombre, ""))
+    except ValueError:
+        return None
+
+
+@cotizador_bp.route("/historial")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def historial():
+    q = request.args.get("q", "").strip()
+    estado = request.args.get("estado", "")
+    desde, hasta = _fecha_param("desde"), _fecha_param("hasta")
+    try:
+        pagina = max(int(request.args.get("pagina", 1)), 1)
+    except ValueError:
+        pagina = 1
+
+    consulta = (
+        select(Cotizacion)
+        .join(Cliente, Cliente.id == Cotizacion.cliente_id)
+        .join(VersionCotizacion, VersionCotizacion.id == Cotizacion.version_vigente_id)
+    )
+    if q:
+        patron = f"%{q}%"
+        consulta = consulta.where(or_(Cliente.nombre.ilike(patron), Cotizacion.numero.ilike(patron)))
+    if estado in ESTADOS_COTIZACION:
+        consulta = consulta.where(Cotizacion.estado == estado)
+    if desde:
+        consulta = consulta.where(VersionCotizacion.fecha >= desde)
+    if hasta:
+        consulta = consulta.where(VersionCotizacion.fecha <= hasta)
+    total = db.session.execute(select(func.count()).select_from(consulta.subquery())).scalar()
+    lista_ = db.session.execute(
+        consulta.order_by(Cotizacion.creado_en.desc(), Cotizacion.id.desc())
+        .offset((pagina - 1) * TAMANO_PAGINA_HISTORIAL).limit(TAMANO_PAGINA_HISTORIAL)
+    ).scalars().all()
+    return render_template(
+        "cotizador/historial.html", cotizaciones=lista_, q=q, estado=estado,
+        desde=request.args.get("desde", ""), hasta=request.args.get("hasta", ""),
+        estados=ESTADOS_COTIZACION, pagina=pagina, total=total,
+        hay_mas=pagina * TAMANO_PAGINA_HISTORIAL < total,
+    )
+
+
+@cotizador_bp.route("/<int:id>/duplicar", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def duplicar(id):
+    cotizacion = _cotizacion_o_404(id)
+    borrador = bs.borrador_de(current_user.id)
+    bs.guardar(borrador, bs.contenido_de_version(cotizacion.version_vigente))
+    _usar_borrador(borrador)
+    flash(f"Copia de la {cotizacion.numero}: cambia lo que necesites y genera. "
+          "Tendrá número nuevo.", "info")
+    return redirect(url_for("cotizador.nueva"))
+
+
+@cotizador_bp.route("/<int:id>/editar")
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def editar(id):
+    cotizacion = _cotizacion_o_404(id)
+    _, datos = _usar_borrador(bs.borrador_de_edicion(current_user.id, cotizacion))
+    return _pantalla(datos)
+
+
+@cotizador_bp.route("/<int:id>/estado", methods=["POST"])
+@login_required
+@role_required(*ROLES_COTIZADOR)
+def cambiar_estado(id):
+    cotizacion = _cotizacion_o_404(id)
+    try:
+        cotizacion_service.cambiar_estado(cotizacion, request.form.get("estado", ""))
+    except ValueError:
+        abort(400)
+    if request.headers.get("HX-Request"):
+        return render_template("cotizador/_estados.html", cotizacion=cotizacion)
+    return redirect(request.referrer or url_for("cotizador.lista", id=id))

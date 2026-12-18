@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Historial de cotizaciones — Watermax{% endblock %}
+{% block content %}
+<div class="wm-coti">
+  <header class="wm-coti-head">
+    <h1 class="h4 mb-0">Cotizaciones</h1>
+    <a href="{{ url_for('cotizador.nueva') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nueva</a>
+  </header>
+
+  <form method="GET" class="wm-coti-card row g-2" role="search">
+    <div class="col-12">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Cliente o número" aria-label="Buscar">
+    </div>
+    <div class="col-6">
+      <label class="form-label small mb-0" for="desde">Desde</label>
+      <input type="date" id="desde" name="desde" value="{{ desde }}" class="form-control">
+    </div>
+    <div class="col-6">
+      <label class="form-label small mb-0" for="hasta">Hasta</label>
+      <input type="date" id="hasta" name="hasta" value="{{ hasta }}" class="form-control">
+    </div>
+    <div class="col-8">
+      <select name="estado" class="form-select" aria-label="Estado">
+        <option value="">Todos los estados</option>
+        {% for e in estados %}<option value="{{ e }}" {% if estado == e %}selected{% endif %}>{{ e|capitalize }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-4 d-grid"><button class="btn btn-outline-primary" type="submit">Buscar</button></div>
+  </form>
+
+  <div class="d-grid gap-2">
+    {% for c in cotizaciones %}
+    {% set v = c.version_vigente %}
+    <a class="wm-hist-item" href="{{ url_for('cotizador.lista', id=c.id) }}">
+      <div>
+        <strong>{{ c.cliente.nombre }}</strong>
+        <div class="small text-muted">#{{ c.numero }} · {{ v.fecha.strftime('%d/%m/%Y') }}{% if v.numero_version > 1 %} · versión {{ v.numero_version }}{% endif %}</div>
+      </div>
+      <div class="text-end">
+        <div class="fw-bold">{{ v.total|dinero }}</div>
+        <span class="wm-estado wm-estado-{{ c.estado }}">{{ c.estado|capitalize }}</span>
+      </div>
+    </a>
+    {% else %}
+    <p class="text-muted text-center my-3">
+      {% if q or estado or desde or hasta %}Ninguna cotización coincide con la búsqueda.{% else %}Aún no hay cotizaciones generadas.{% endif %}
+    </p>
+    {% endfor %}
+  </div>
+  {% if hay_mas or pagina > 1 %}
+  <nav class="d-flex justify-content-between">
+    {% set args = {'q': q, 'estado': estado, 'desde': desde, 'hasta': hasta} %}
+    {% if pagina > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('cotizador.historial', pagina=pagina-1, **args) }}">Anteriores</a>{% else %}<span></span>{% endif %}
+    {% if hay_mas %}<a class="btn btn-outline-secondary" href="{{ url_for('cotizador.historial', pagina=pagina+1, **args) }}">Más antiguas</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

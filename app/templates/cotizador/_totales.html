@@ -32,7 +32,7 @@
   <div class="d-grid mt-3">
     <button type="button" class="btn btn-primary btn-lg" {% if faltan %}disabled{% endif %}
             hx-post="{{ url_for('cotizador.generar') }}" hx-disabled-elt="this">
-      Generar cotización
+      {% if editando %}Guardar versión {{ editando.versiones|length + 1 }}{% else %}Generar cotización{% endif %}
     </button>
     {% if faltan %}
     <div class="small text-muted text-center mt-2">Falta {{ faltan|join(' y ') }}.</div>

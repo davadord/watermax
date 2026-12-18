@@ -285,3 +285,51 @@ def crear_cliente_rapido(nombre):
     db.session.add(cliente)
     db.session.commit()
     return cliente
+
+
+# ── Duplicar y editar (sprint 4) ────────────────────────────────────────────
+
+def contenido_de_version(version):
+    """Lleva una versión guardada al formato del borrador."""
+    datos = contenido_vacio()
+    datos.update({
+        "cliente_id": version.cotizacion.cliente_id,
+        "descuento_tipo": version.descuento_tipo,
+        "descuento_valor": str(version.descuento_valor),
+        "iva": str(version.iva_porcentaje),
+        "vigencia_dias": version.vigencia_dias,
+        "att": version.att or "",
+        "subtitulo": version.subtitulo or "",
+        "nota": version.nota or "",
+        "terminos_pago": version.terminos_pago or "",
+        "foto_producto_id": version.foto_producto_id,
+        "lineas": [{
+            "producto_id": l.producto_id,
+            "codigo": l.producto.codigo if l.producto else "",
+            "descripcion": l.descripcion,
+            "sublineas": l.sublineas or "",
+            "medida": l.medida or "",
+            "marca": l.marca or "",
+            "modelo": l.modelo or "",
+            "cantidad": _texto_cantidad(l.cantidad),
+            "precio": str(redondear(l.precio_unitario)),
+        } for l in version.lineas],
+    })
+    return datos
+
+
+def borrador_de_edicion(usuario_id, cotizacion):
+    """Borrador para editar una cotización. Si ya había uno a medio editar, se retoma."""
+    borrador = db.session.execute(
+        select(BorradorCotizacion)
+        .where(BorradorCotizacion.usuario_id == usuario_id,
+               BorradorCotizacion.cotizacion_id == cotizacion.id)
+    ).scalars().first()
+    if borrador is None:
+        borrador = BorradorCotizacion(
+            usuario_id=usuario_id, cotizacion_id=cotizacion.id,
+            contenido=json.dumps(contenido_de_version(cotizacion.version_vigente), ensure_ascii=False),
+        )
+        db.session.add(borrador)
+        db.session.commit()
+    return borrador
