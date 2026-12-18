@@ -7,12 +7,13 @@
     <h1 class="h4 mb-1">Cotización lista</h1>
     <div class="fs-5 fw-bold">Nº {{ cotizacion.numero }} · {{ version.total|dinero }}</div>
     <div class="text-muted">{{ cotizacion.cliente.nombre }} · {{ version.lineas|length }} línea(s) · PDF con membrete</div>
+    {% if version.numero_version > 1 %}<div class="small text-muted">Versión {{ version.numero_version }} del {{ version.fecha.strftime('%d/%m/%Y') }}</div>{% endif %}
   </section>
 
   <section class="wm-coti-card d-grid gap-2"
            data-pdf="{{ url_for('cotizador.pdf', id=cotizacion.id) }}"
            data-nombre="COT-{{ cotizacion.numero }}.pdf"
-           data-texto="Cotización Nº {{ cotizacion.numero }} para {{ cotizacion.cliente.nombre }} por {{ version.total|dinero }}."
+           data-texto="Cotización Nº {{ cotizacion.numero }} para {{ cotizacion.cliente.nombre }} por {{ version.total|dinero }}. También puede verla aquí: {{ enlace }}"
            id="compartir">
     <button type="button" class="btn btn-success btn-lg" data-canal="whatsapp">
       <i class="bi bi-whatsapp"></i> Enviar por WhatsApp
@@ -23,9 +24,31 @@
     <a class="btn btn-outline-secondary btn-lg" href="{{ url_for('cotizador.pdf', id=cotizacion.id) }}" target="_blank" rel="noopener">
       <i class="bi bi-file-earmark-pdf"></i> Ver PDF
     </a>
+    <button type="button" class="btn btn-outline-secondary btn-lg" id="copiar-enlace" data-enlace="{{ enlace }}">
+      <i class="bi bi-link-45deg"></i> Copiar enlace para el cliente
+    </button>
     <p class="small text-muted mb-0" id="compartir-ayuda" hidden>
       Este navegador no puede adjuntar el PDF directamente: se descargó, adjúntalo en el mensaje que se abrió.
     </p>
+  </section>
+
+  <section class="wm-coti-card" hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
+    <h2 class="wm-coti-step">Estado</h2>
+    {% include "cotizador/_estados.html" %}
+  </section>
+
+  <section class="wm-coti-card d-grid gap-2">
+    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('cotizador.editar', id=cotizacion.id) }}">
+      <i class="bi bi-pencil"></i> Editar (crea la versión {{ version.numero_version + 1 }})
+    </a>
+    <form method="POST" action="{{ url_for('cotizador.duplicar', id=cotizacion.id) }}" class="d-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-primary btn-lg" type="submit"
+              onclick="return confirm('La copia reemplaza lo que tengas a medio armar en «Nueva cotización». ¿Seguir?')">
+        <i class="bi bi-files"></i> Duplicar (número nuevo)
+      </button>
+    </form>
+    <a class="btn btn-link" href="{{ url_for('cotizador.historial') }}">Ver todas las cotizaciones</a>
   </section>
 
   <a class="btn btn-primary btn-lg" href="{{ url_for('cotizador.nueva') }}">
@@ -35,6 +58,16 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='vendor/htmx-2.0.11.min.js') }}"></script>
+<script>
+  document.getElementById('copiar-enlace').addEventListener('click', async function () {
+    var boton = this;
+    try { await navigator.clipboard.writeText(boton.dataset.enlace); }
+    catch (e) { window.prompt('Copia el enlace:', boton.dataset.enlace); return; }
+    var antes = boton.innerHTML; boton.innerHTML = '<i class="bi bi-check2"></i> Enlace copiado';
+    setTimeout(function () { boton.innerHTML = antes; }, 2000);
+  });
+</script>
 <script>
 (function () {
   var caja = document.getElementById('compartir');

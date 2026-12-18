@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Cotización {{ cotizacion.numero }}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="wm-publica">
+<main class="wm-coti py-3 px-2">
+  {% if conf.encabezado %}
+  <img class="wm-publica-membrete" src="{{ url_for('enlace.membrete', codigo=cotizacion.codigo_enlace) }}" alt="Membrete">
+  {% endif %}
+
+  <section class="wm-coti-card">
+    <div class="d-flex justify-content-between flex-wrap gap-2 small text-muted">
+      <span>{{ fecha_texto }}</span><strong class="text-dark">#{{ cotizacion.numero }}</strong>
+    </div>
+    {% if actualizada %}
+    <div class="alert alert-info py-2 my-2 small">Actualizada el {{ fecha_texto.split(', ', 1)[1] }}.</div>
+    {% endif %}
+    <div class="mt-2">Señores:</div>
+    <div class="fw-bold text-uppercase">{{ cotizacion.cliente.nombre }}</div>
+    {% if version.att %}<div class="fw-bold">Att: {{ version.att }}</div>{% endif %}
+    <h1 class="h5 text-center fw-bold mt-3 mb-0">COTIZACIÓN</h1>
+    {% if version.subtitulo %}<div class="text-center fw-semibold small text-uppercase">{{ version.subtitulo }}</div>{% endif %}
+  </section>
+
+  {% if vencida %}
+  <section class="wm-coti-card text-center">
+    <h2 class="h6 fw-bold">Esta cotización venció el {{ vence_texto }}</h2>
+    <p class="mb-0 text-muted">Los precios ya no están vigentes. Escríbenos y te enviamos una cotización actualizada.</p>
+  </section>
+  {% else %}
+  <section class="wm-coti-card">
+    {% for l in version.lineas %}
+    <div class="wm-publica-linea">
+      <div class="d-flex justify-content-between gap-3">
+        <div><span class="text-muted">{{ l.cantidad|int if l.cantidad == l.cantidad|int else l.cantidad }} ×</span>
+          <strong class="text-uppercase">{{ l.descripcion }}</strong></div>
+        <div class="fw-bold text-nowrap">{% if l.precio_unitario == 0 %}Incluido{% else %}{{ l.total|dinero }}{% endif %}</div>
+      </div>
+      {% if l.sublineas %}<div class="small text-muted wm-coti-sub text-uppercase">{{ l.sublineas }}</div>{% endif %}
+      {% if l.precio_unitario != 0 and l.cantidad != 1 %}<div class="small text-muted">{{ l.precio_unitario|dinero }} c/u</div>{% endif %}
+    </div>
+    {% endfor %}
+
+    <dl class="wm-coti-cuentas mt-3">
+      {% if version.descuento_monto %}<dt>Descuento (−)</dt><dd>{{ version.descuento_monto|dinero }}</dd>{% endif %}
+      <dt>Subtotal</dt><dd>{{ version.subtotal|dinero }}</dd>
+      <dt>IVA {{ '%g' % version.iva_porcentaje }}%</dt><dd>{{ version.iva_monto|dinero }}</dd>
+      <dt class="wm-coti-total">Total</dt><dd class="wm-coti-total">US {{ version.total|dinero }}</dd>
+    </dl>
+    <p class="small mt-2 mb-0"><u><b>SON:</b></u> {{ version.son }}</p>
+  </section>
+
+  {% if version.terminos_pago or version.nota %}
+  <section class="wm-coti-card small">
+    {% if version.terminos_pago %}
+    <div class="fw-bold mb-1">Términos de pago:</div>
+    <ul class="mb-2">{% for t in version.terminos_pago.splitlines() if t.strip() %}<li>{{ t.strip(' •-') }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if version.nota %}<p class="mb-0 wm-coti-sub">{{ version.nota }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <p class="small text-muted text-center mb-1">Válida hasta el {{ vence_texto }}.</p>
+  <a class="btn btn-primary btn-lg w-100" href="{{ url_for('enlace.pdf', codigo=cotizacion.codigo_enlace) }}">
+    Descargar PDF
+  </a>
+  {% endif %}
+</main>
+</body>
+</html>

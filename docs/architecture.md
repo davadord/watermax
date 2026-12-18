@@ -161,6 +161,18 @@ Rutas (sprint C3):
 - `GET|POST /cotizador/configuracion` — membrete (encabezado y pie como imágenes en la base), ciudad,
   vigencia, IVA y textos de pago por defecto
 
+Rutas (sprint C4):
+- `GET /cotizador/historial` — búsqueda por cliente o número, estado y rango de fechas
+- `POST /cotizador/<id>/duplicar` — copia la versión vigente al borrador nuevo (número nuevo al generar)
+- `GET /cotizador/<id>/editar` — borrador de edición (`borradores_cotizacion.cotizacion_id`); al
+  generar crea la versión siguiente con fecha de hoy y el mismo número. La sesión guarda qué borrador
+  usa la pantalla (`cotizador_borrador`)
+- `POST /cotizador/<id>/estado` — emitida, aceptada, pagada o perdida
+
+Enlace público (`app/blueprints/enlace.py`, prefijo `/c`, sin login): `GET /c/<codigo>`,
+`/c/<codigo>/pdf` y `/c/<codigo>/membrete.png`. Muestra la versión vigente, «Actualizada el…» si hay
+más de una, y caduca con la vigencia (sin precios; el PDF responde 410). Envía `noindex` y `no-store`.
+
 Servicio: `app/services/catalogo_service.py` (código sugerido, lectura de precios con coma o punto,
 reducción de fotos con Pillow, lista «más usados»).
 

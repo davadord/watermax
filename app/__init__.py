@@ -38,12 +38,14 @@ def create_app(config_name="default"):
     from app.blueprints.maintenance import maintenance_bp
     from app.blueprints.reports import reports_bp
     from app.blueprints.cotizador import cotizador_bp
+    from app.blueprints.enlace import enlace_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(maintenance_bp, url_prefix="/maintenance")
     app.register_blueprint(reports_bp, url_prefix="/reports")
     app.register_blueprint(cotizador_bp, url_prefix="/cotizador")
+    app.register_blueprint(enlace_bp, url_prefix="/c")  # enlace público, sin login
 
     from flask import redirect, url_for
     from flask_login import current_user

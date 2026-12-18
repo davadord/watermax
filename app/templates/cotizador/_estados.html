@@ -1,0 +1,9 @@
+<div id="estados-{{ cotizacion.id }}" class="wm-estados" role="group" aria-label="Estado de la cotización">
+  {% for e, etiqueta in [("emitida", "Emitida"), ("aceptada", "Aceptada"), ("pagada", "Pagada"), ("perdida", "Perdida")] %}
+  <button type="button"
+          class="btn {% if cotizacion.estado == e %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+          aria-pressed="{{ 'true' if cotizacion.estado == e else 'false' }}"
+          hx-post="{{ url_for('cotizador.cambiar_estado', id=cotizacion.id) }}" hx-vals='{"estado": "{{ e }}"}'
+          hx-target="#estados-{{ cotizacion.id }}" hx-swap="outerHTML">{{ etiqueta }}</button>
+  {% endfor %}
+</div>

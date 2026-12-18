@@ -7,7 +7,7 @@
 
   <header class="wm-coti-head">
     <div>
-      <h1 class="h4 mb-0">Nueva cotización</h1>
+      <h1 class="h4 mb-0">{% if editando %}Editando la {{ editando.numero }}{% else %}Nueva cotización{% endif %}</h1>
       <div class="text-muted small">
         Hoy, {{ hoy.day }}/{{ '%02d' % hoy.month }}/{{ hoy.year }} · válida {{ datos.vigencia_dias }} días
         · se guarda sola mientras la armas
@@ -22,9 +22,12 @@
       </a>
       <button type="button" class="btn btn-outline-danger btn-sm"
               hx-post="{{ url_for('cotizador.descartar_borrador') }}"
-              hx-confirm="¿Borrar lo que llevas y empezar otra cotización?">
-        <i class="bi bi-arrow-counterclockwise"></i> Empezar de nuevo
+              hx-confirm="{% if editando %}¿Cancelar la edición? La cotización queda como estaba.{% else %}¿Borrar lo que llevas y empezar otra cotización?{% endif %}">
+        <i class="bi bi-arrow-counterclockwise"></i> {% if editando %}Cancelar edición{% else %}Empezar de nuevo{% endif %}
       </button>
+      <a href="{{ url_for('cotizador.historial') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-clock-history"></i> Historial
+      </a>
     </div>
   </header>
 
