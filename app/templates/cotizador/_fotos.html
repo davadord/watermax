@@ -1,0 +1,17 @@
+<div id="fotos-cotizacion" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if fotos %}
+  <label class="form-label d-block">Foto en el PDF <span class="text-muted small">(opcional, va sobre el título)</span></label>
+  <div class="wm-coti-fotos" role="radiogroup" aria-label="Foto en el PDF">
+    <label class="wm-coti-foto">
+      <input type="radio" name="foto_producto_id" value="" {% if not datos.foto_producto_id %}checked{% endif %}>
+      <span class="wm-coti-foto-sin">Sin foto</span>
+    </label>
+    {% for f in fotos %}
+    <label class="wm-coti-foto">
+      <input type="radio" name="foto_producto_id" value="{{ f.id }}" {% if datos.foto_producto_id == f.id %}checked{% endif %}>
+      <img src="{{ url_for('cotizador.foto_producto', id=f.producto_id) }}" alt="{{ f.producto.nombre }}" loading="lazy">
+    </label>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>

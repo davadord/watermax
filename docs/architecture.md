@@ -152,6 +152,15 @@ en `app/static/vendor/` y solo se carga en esta pantalla. CSRF viaja en el encab
 El cálculo vive en `app/services/calculo_cotizacion.py` (funciones puras, probadas con cotizaciones
 reales) y el borrador en `app/services/borrador_service.py`.
 
+Rutas (sprint C3):
+- `POST /cotizador/generar` — asigna `DDMMAA-n` (fecha de Ecuador, reintenta si choca), guarda la versión 1
+  con totales y SON y vacía el borrador en la misma transacción (`app/services/cotizacion_service.py`)
+- `GET /cotizador/<id>` — «Cotización lista» con compartir (Web Share API con el PDF adjunto; en PC
+  descarga el PDF y abre WhatsApp Web o el correo)
+- `GET /cotizador/<id>/pdf` (`?descargar=1`) — PDF con reportlab (`app/services/pdf_cotizacion.py`)
+- `GET|POST /cotizador/configuracion` — membrete (encabezado y pie como imágenes en la base), ciudad,
+  vigencia, IVA y textos de pago por defecto
+
 Servicio: `app/services/catalogo_service.py` (código sugerido, lectura de precios con coma o punto,
 reducción de fotos con Pillow, lista «más usados»).
 

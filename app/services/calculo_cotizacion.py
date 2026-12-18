@@ -96,3 +96,23 @@ def calcular(lineas, descuento_tipo="monto", descuento_valor=0, iva_porcentaje=1
 def formato_dinero(valor):
     """1260.5 → «$1,260.50». Coma de miles y punto decimal, como en la muestra."""
     return f"${redondear(valor):,.2f}"
+
+
+# ── Total en letras (SON) ──────────────────────────────────────────────────
+# Decidido el 3-dic-2026 (etapas, 2.8): num2words para la parte entera, con el
+# ajuste de «uno mil» → «un mil», centavos como NN/100 y moneda DÓLARES.
+
+def _ajustar_apocope(texto):
+    import re
+    texto = re.sub(r"\bveintiuno (mil|millón|millones)\b", r"veintiún \1", texto)
+    return re.sub(r"\buno (mil|millón|millones)\b", r"un \1", texto)
+
+
+def texto_son(total):
+    from num2words import num2words
+
+    total = redondear(total)
+    enteros = int(total)
+    centavos = int((total - enteros) * 100)
+    letras = _ajustar_apocope(num2words(enteros, lang="es"))
+    return f"{letras} con {centavos:02d}/100 dólares".upper()

@@ -30,12 +30,12 @@
     </dl>
   </form>
   <div class="d-grid mt-3">
-    <button type="button" class="btn btn-primary btn-lg" disabled>
+    <button type="button" class="btn btn-primary btn-lg" {% if faltan %}disabled{% endif %}
+            hx-post="{{ url_for('cotizador.generar') }}" hx-disabled-elt="this">
       Generar cotización
     </button>
-    <div class="small text-muted text-center mt-2">
-      {% if faltan %}Falta {{ faltan|join(' y ') }}.
-      {% else %}Lista. El número, el PDF y el envío por WhatsApp llegan en la próxima versión.{% endif %}
-    </div>
+    {% if faltan %}
+    <div class="small text-muted text-center mt-2">Falta {{ faltan|join(' y ') }}.</div>
+    {% endif %}
   </div>
 </div>

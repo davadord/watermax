@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header %}
+{% block title %}Configuración del cotizador — Watermax{% endblock %}
+{% block content %}
+{% call page_header("Configuración del cotizador",
+    subtitle="Membrete y valores por defecto. Se guardan en la base, no en el código.",
+    icon="gear", breadcrumb=[("Cotizador", url_for('cotizador.nueva')), ("Configuración", None)]) %}
+{% endcall %}
+<div class="row"><div class="col-lg-8">
+<form method="POST" enctype="multipart/form-data" class="wm-form-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <h2 class="h6 fw-bold">Membrete del PDF</h2>
+  {% for campo, titulo, ayuda in [("encabezado", "Encabezado", "Logo, nombre, giro y RUC. PNG ancho, por ejemplo 1942 × 574."),
+                                   ("pie", "Pie", "Dirección, teléfono y correo. PNG ancho, por ejemplo 2050 × 130.")] %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ campo }}">{{ titulo }}</label>
+    {% if conf[campo] %}
+      <div class="wm-membrete-vista mb-2">
+        <img src="{{ url_for('cotizador.imagen_membrete', campo=campo) }}" alt="{{ titulo }} actual">
+      </div>
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="checkbox" name="quitar_{{ campo }}" id="quitar_{{ campo }}" value="1">
+        <label class="form-check-label" for="quitar_{{ campo }}">Quitar</label>
+      </div>
+    {% endif %}
+    <input class="form-control" type="file" id="{{ campo }}" name="{{ campo }}" accept="image/png,image/jpeg">
+    <div class="form-text">{{ ayuda }}</div>
+  </div>
+  {% endfor %}
+
+  <h2 class="h6 fw-bold mt-4">Valores por defecto</h2>
+  <div class="row g-3 mb-3">
+    <div class="col-sm-4">
+      <label class="form-label" for="lugar">Ciudad de la fecha</label>
+      <input class="form-control" id="lugar" name="lugar" maxlength="60" value="{{ conf.lugar }}">
+    </div>
+    <div class="col-sm-4">
+      <label class="form-label" for="vigencia_dias_defecto">Vigencia (días)</label>
+      <input class="form-control" type="number" min="1" max="365" id="vigencia_dias_defecto"
+             name="vigencia_dias_defecto" value="{{ conf.vigencia_dias_defecto }}">
+    </div>
+    <div class="col-sm-4">
+      <label class="form-label" for="iva_defecto">IVA (%)</label>
+      <input class="form-control" id="iva_defecto" name="iva_defecto" inputmode="decimal"
+             value="{{ conf.iva_defecto|replace('.00', '') }}">
+    </div>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="terminos_frecuentes">Textos frecuentes de términos de pago</label>
+    <textarea class="form-control" id="terminos_frecuentes" name="terminos_frecuentes" rows="4"
+              placeholder="Uno por renglón. Vacío = los cuatro textos acordados.">{{ conf.terminos_frecuentes or '' }}</textarea>
+  </div>
+  <button class="btn btn-primary" type="submit">Guardar</button>
+</form>
+</div></div>
+{% endblock %}

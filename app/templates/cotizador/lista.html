@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Cotización {{ cotizacion.numero }} — Watermax{% endblock %}
+{% block content %}
+<div class="wm-coti">
+  <section class="wm-coti-card wm-coti-lista text-center">
+    <div class="wm-coti-lista-ok" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></div>
+    <h1 class="h4 mb-1">Cotización lista</h1>
+    <div class="fs-5 fw-bold">Nº {{ cotizacion.numero }} · {{ version.total|dinero }}</div>
+    <div class="text-muted">{{ cotizacion.cliente.nombre }} · {{ version.lineas|length }} línea(s) · PDF con membrete</div>
+  </section>
+
+  <section class="wm-coti-card d-grid gap-2"
+           data-pdf="{{ url_for('cotizador.pdf', id=cotizacion.id) }}"
+           data-nombre="COT-{{ cotizacion.numero }}.pdf"
+           data-texto="Cotización Nº {{ cotizacion.numero }} para {{ cotizacion.cliente.nombre }} por {{ version.total|dinero }}."
+           id="compartir">
+    <button type="button" class="btn btn-success btn-lg" data-canal="whatsapp">
+      <i class="bi bi-whatsapp"></i> Enviar por WhatsApp
+    </button>
+    <button type="button" class="btn btn-outline-primary btn-lg" data-canal="correo">
+      <i class="bi bi-envelope"></i> Enviar por correo
+    </button>
+    <a class="btn btn-outline-secondary btn-lg" href="{{ url_for('cotizador.pdf', id=cotizacion.id) }}" target="_blank" rel="noopener">
+      <i class="bi bi-file-earmark-pdf"></i> Ver PDF
+    </a>
+    <p class="small text-muted mb-0" id="compartir-ayuda" hidden>
+      Este navegador no puede adjuntar el PDF directamente: se descargó, adjúntalo en el mensaje que se abrió.
+    </p>
+  </section>
+
+  <a class="btn btn-primary btn-lg" href="{{ url_for('cotizador.nueva') }}">
+    <i class="bi bi-plus-lg"></i> Hacer otra cotización
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var caja = document.getElementById('compartir');
+  var pdf = caja.dataset.pdf, nombre = caja.dataset.nombre, texto = caja.dataset.texto;
+
+  function descargar() {
+    var a = document.createElement('a');
+    a.href = pdf + '?descargar=1'; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  caja.querySelectorAll('[data-canal]').forEach(function (boton) {
+    boton.addEventListener('click', async function () {
+      boton.disabled = true;
+      try {
+        // En el celular: hoja de compartir de Android con el PDF adjunto
+        // (ahí se elige WhatsApp, Gmail, Outlook…).
+        var r = await fetch(pdf, { credentials: 'same-origin' });
+        var archivo = new File([await r.blob()], nombre, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+          await navigator.share({ files: [archivo], title: nombre, text: texto });
+          return;
+        }
+        // En la PC: se descarga el PDF y se abre WhatsApp Web o el correo.
+        descargar();
+        document.getElementById('compartir-ayuda').hidden = false;
+        if (boton.dataset.canal === 'whatsapp') {
+          window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+        } else {
+          window.location.href = 'mailto:?subject=' + encodeURIComponent(nombre.replace('.pdf', '')) +
+            '&body=' + encodeURIComponent(texto + '\n\nAdjunto el PDF.');
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') descargar();
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

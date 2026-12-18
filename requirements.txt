@@ -12,3 +12,4 @@ WeasyPrint==68.1
 reportlab==4.5.1
 Pillow==13.0.0
 python-dotenv==1.0.1
+num2words==0.5.14

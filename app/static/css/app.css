@@ -340,3 +340,16 @@ body {
 .wm-coti-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .5rem; }
 .wm-coti-chips .btn { min-height: 36px; font-size: .85rem; }
 .wm-coti-mas summary { cursor: pointer; }
+
+/* ─── Cotizador: generar y compartir (sprint 3) ──────────────────────────── */
+.wm-coti-fotos { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.wm-coti-foto { position: relative; cursor: pointer; }
+.wm-coti-foto input { position: absolute; opacity: 0; }
+.wm-coti-foto img, .wm-coti-foto-sin { width: 72px; height: 72px; border-radius: .4rem; object-fit: cover;
+  border: 2px solid var(--wm-border); display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; color: #64748b; background: #f8fafc; text-align: center; }
+.wm-coti-foto input:checked + img, .wm-coti-foto input:checked + .wm-coti-foto-sin { border-color: #0b5f86; box-shadow: 0 0 0 2px #9cc3e0; }
+.wm-coti-foto input:focus-visible + * { outline: 2px solid #0b5f86; outline-offset: 2px; }
+.wm-coti-lista-ok { font-size: 2.6rem; color: #198754; line-height: 1; margin-bottom: .4rem; }
+.wm-membrete-vista { background: #fff; border: 1px solid var(--wm-border); border-radius: .4rem; padding: .4rem; }
+.wm-membrete-vista img { max-width: 100%; height: auto; display: block; }
