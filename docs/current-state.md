@@ -179,7 +179,7 @@ Nuevo módulo dentro de la misma app, en sprints de una semana (plan y reglas de
 | C2 | Pantalla única de cotización (htmx) y borrador automático | Hecho (sin número ni PDF) |
 | C3 | Generar con número DDMMAA-n y SON, PDF con membrete, compartir por WhatsApp/correo | Hecho |
 | C4 | Enlace público `/c/<código>`, historial con búsqueda, duplicar, editar (versión nueva) y estados | Hecho |
-| C5 | PWA + APK (Bubblewrap/TWA) | Pendiente |
+| C5 | PWA instalable (manifest, service worker, página sin señal) y `/.well-known/assetlinks.json`; el APK lo genera David con `docs/apk-bubblewrap.md` | Hecho (código) |
 | C6 | Pruebas con Carlos y ajustes | Pendiente |
 
 ---

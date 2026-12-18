@@ -39,6 +39,7 @@ def create_app(config_name="default"):
     from app.blueprints.reports import reports_bp
     from app.blueprints.cotizador import cotizador_bp
     from app.blueprints.enlace import enlace_bp
+    from app.blueprints.pwa import pwa_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(admin_bp, url_prefix="/admin")
@@ -46,6 +47,7 @@ def create_app(config_name="default"):
     app.register_blueprint(reports_bp, url_prefix="/reports")
     app.register_blueprint(cotizador_bp, url_prefix="/cotizador")
     app.register_blueprint(enlace_bp, url_prefix="/c")  # enlace público, sin login
+    app.register_blueprint(pwa_bp)  # manifest, service worker y assetlinks (APK)
 
     from flask import redirect, url_for
     from flask_login import current_user
