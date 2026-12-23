@@ -7,6 +7,7 @@ from sqlalchemy import select, delete
 from app import db
 from app.models.client import Cliente, Zona, TIPOS_IDENTIFICADOR
 from app.models.equipment import TipoEquipo, Componente, TipoEquipoComponente, EquipoInstalado
+from app.blueprints.auth import renovar_sesion_propia
 from app.models.user import Usuario
 from app.services.prediction_service import invalidar_cache_resumen_global
 from app.utils.decorators import role_required
@@ -680,6 +681,8 @@ def editar_usuario(id):
             usuario.intentos_fallidos = 0
             usuario.bloqueado_hasta = None
         db.session.commit()
+        if password and usuario.id == current_user.id:
+            renovar_sesion_propia(current_user)
         flash(f"Usuario {usuario.nombre} actualizado.", "success")
         return redirect(url_for("admin.listar_usuarios"))
     return render_template("admin/usuario_form.html", usuario=usuario, roles=ROLES_USUARIO)

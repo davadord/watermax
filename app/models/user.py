@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+
 from flask_login import UserMixin
 from app import db, login_manager
 import bcrypt
@@ -25,10 +28,37 @@ class Usuario(UserMixin, db.Model):
             password.encode("utf-8"), self.password_hash.encode("utf-8")
         )
 
+    @property
+    def is_active(self):
+        """Flask-Login no deja iniciar sesión a un usuario desactivado."""
+        return bool(self.activo)
+
+    def _sello_sesion(self):
+        """Huella corta del hash de la contraseña: cambia al cambiar la clave."""
+        return hashlib.sha256(self.password_hash.encode("utf-8")).hexdigest()[:16]
+
+    def get_id(self):
+        # La sesión y la cookie «Recordarme» guardan "id:sello". Si la contraseña
+        # cambia, el sello ya no coincide y todas las sesiones abiertas se cierran.
+        return f"{self.id}:{self._sello_sesion()}"
+
     def __repr__(self):
         return f"<Usuario {self.email} [{self.rol}]>"
 
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(Usuario, int(user_id))
+    """Recupera al usuario de la sesión; None la invalida (issue #45).
+
+    Rechaza sesiones de usuarios desactivados, sesiones abiertas antes de un
+    cambio de contraseña y el formato antiguo (solo el id).
+    """
+    id_str, sep, sello = str(user_id).partition(":")
+    if not sep or not id_str.isdigit():
+        return None
+    usuario = db.session.get(Usuario, int(id_str))
+    if usuario is None or not usuario.activo:
+        return None
+    if not hmac.compare_digest(sello, usuario._sello_sesion()):
+        return None
+    return usuario
