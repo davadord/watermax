@@ -107,8 +107,10 @@
       if ((form.getAttribute("method") || "GET").toUpperCase() === "GET") return;
 
       form.addEventListener("submit", function () {
-        // Permitir validación HTML5 antes de bloquear
-        if (typeof form.checkValidity === "function" && !form.checkValidity()) return;
+        // Permitir validación HTML5 antes de bloquear. Con «novalidate» el
+        // navegador envía igual aunque haya campos inválidos, así que se
+        // bloquea siempre (issue #50: doble toque en «Guardar»).
+        if (!form.noValidate && typeof form.checkValidity === "function" && !form.checkValidity()) return;
 
         form.querySelectorAll('button[type="submit"]').forEach(function (btn) {
           if (btn.disabled) return;
