@@ -173,6 +173,12 @@ Enlace público (`app/blueprints/enlace.py`, prefijo `/c`, sin login): `GET /c/<
 `/c/<codigo>/pdf` y `/c/<codigo>/membrete.png`. Muestra la versión vigente, «Actualizada el…» si hay
 más de una, y caduca con la vigencia (sin precios; el PDF responde 410). Envía `noindex` y `no-store`.
 
+App instalable (`app/blueprints/pwa.py`, sin prefijo ni login): `GET /manifest.webmanifest`
+(arranca en `/cotizador/?origen=app`), `GET /sw.js` (solo guarda la página sin señal),
+`GET /offline` y `GET /.well-known/assetlinks.json`. Este último se arma con las variables
+`TWA_PACKAGE_NAME` y `TWA_SHA256_FINGERPRINTS` del `.env` y responde 404 si faltan. El APK se
+genera fuera del repo con Bubblewrap (`docs/apk-bubblewrap.md`).
+
 Servicio: `app/services/catalogo_service.py` (código sugerido, lectura de precios con coma o punto,
 reducción de fotos con Pillow, lista «más usados»).
 

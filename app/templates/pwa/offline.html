@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b5f86">
+  <title>Sin conexión — Cotizador</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f6f8fb; color: #1e293b; margin: 0;
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; }
+    main { max-width: 340px; padding: 1.5rem; }
+    h1 { font-size: 1.3rem; color: #0b5f86; }
+    button { font-size: 1rem; min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: .5rem;
+             background: #0b5f86; color: #fff; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Sin señal</h1>
+  <p>El cotizador necesita internet. Lo que estabas armando quedó guardado: cuando vuelva la señal, sigue donde lo dejaste.</p>
+  <button type="button" onclick="location.reload()">Reintentar</button>
+</main>
+</body>
+</html>

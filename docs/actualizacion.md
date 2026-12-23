@@ -42,11 +42,15 @@ Se recomienda siempre hacer una copia de seguridad de la base de datos antes de 
 
 ## 3. Hacer respaldo antes de actualizar
 
+> El entorno virtual que usa la web app es `~/.virtualenvs/watermax-env` (ver «Virtualenv» en la
+> pestaña Web). No es `~/watermax/venv`: si instalas con `pip` en otro entorno, la web no ve los
+> paquetes y aparece `ModuleNotFoundError` (pasó con `num2words` el 18-dic-2026).
+
 Desde la consola de PythonAnywhere:
 
 ```bash
 cd ~/watermax
-source venv/bin/activate
+source ~/.virtualenvs/watermax-env/bin/activate
 ```
 
 Si existe acceso a MySQL, hacer un dump de la base de datos antes de cualquier cambio importante:
@@ -67,8 +71,14 @@ Dentro del directorio del proyecto:
 
 ```bash
 cd ~/watermax
-git pull origin main
+git status
+git fetch origin
+git reset --hard origin/main
 ```
+
+`main` tuvo un force push el 15-dic-2026, así que `git pull` puede fallar o mezclar historiales. Usa
+`fetch` y `reset --hard` después de revisar `git status` y de hacer el respaldo. Esto descarta cambios
+locales en el servidor.
 
 Si el repositorio usa otra rama, reemplazar `main` por la rama correcta:
 
@@ -90,7 +100,7 @@ Si el cambio incluye paquetes nuevos o actualizaciones de librerías, entrar al 
 
 ```bash
 cd ~/watermax
-source venv/bin/activate
+source ~/.virtualenvs/watermax-env/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -135,10 +145,12 @@ Ejemplo de flujo recomendado:
 
 ```bash
 cd ~/watermax
-source venv/bin/activate
-flask db migrate -m "descripcion del cambio"
+source ~/.virtualenvs/watermax-env/bin/activate
 flask db upgrade
 ```
+
+Las migraciones vienen en el repo. No corras `flask db migrate` en producción, porque crearía
+migraciones que no están en Git.
 
 ### Importante
 
@@ -160,6 +172,8 @@ Una vez actualizado el código y verificados los cambios de entorno y BD:
 1. ir a `PythonAnywhere → Web`
 2. abrir la app de Watermax
 3. pulsar `Reload`
+
+También se puede recargar con la API de PythonAnywhere. Tocar el archivo WSGI desde la consola no siempre recarga la app.
 
 Esto fuerza a la web app a cargar la nueva versión del proyecto.
 
@@ -249,11 +263,9 @@ El proceso general es este:
 
 ```bash
 cd ~/watermax
-git pull origin main
-source venv/bin/activate
+git fetch origin && git reset --hard origin/main
+source ~/.virtualenvs/watermax-env/bin/activate
 pip install -r requirements.txt
-# si hubo cambio de esquema:
-flask db migrate -m "descripcion"
 flask db upgrade
 # luego recargar la app desde PythonAnywhere
 ```
