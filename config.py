@@ -14,6 +14,9 @@ class Config:
     REMEMBER_COOKIE_DURATION = timedelta(days=30)
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
+    # Límite general de lo que se sube en una petición (#58). Las fotos ya se
+    # cortan a 15 MB; esto frena envíos mayores antes de leerlos.
+    MAX_CONTENT_LENGTH = 20 * 1024 * 1024
 
 
 class DevelopmentConfig(Config):

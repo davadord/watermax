@@ -60,12 +60,14 @@ def nuevo_mantenimiento(equipo_id):
     equipo = db.get_or_404(EquipoInstalado, equipo_id)
     componentes = [tc.componente for tc in equipo.tipo_equipo.componentes]
 
+    if not equipo.activo:
+        flash("Este equipo está desactivado: reactívalo antes de registrar mantenimientos.", "warning")
+        return redirect(url_for("maintenance.historial_equipo", equipo_id=equipo.id))
+
     if request.method == "POST":
-        fecha_str = request.form.get("fecha")
-        try:
-            fecha = date.fromisoformat(fecha_str)
-        except (TypeError, ValueError):
-            flash("Fecha inválida.", "danger")
+        fecha, error = _leer_fecha_y_acciones(request.form, componentes)
+        if error:
+            flash(error, "danger")
             return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador())
 
         firma = {
@@ -130,6 +132,26 @@ def nuevo_mantenimiento(equipo_id):
 
 
 VENTANA_REENVIO = timedelta(minutes=2)
+ACCIONES_VALIDAS = ("reemplazo", "limpieza", "revision")
+
+
+def _leer_fecha_y_acciones(form, componentes):
+    """Valida la fecha y las acciones enviadas (issue #55).
+
+    Devuelve (fecha, error). La fecha no puede ser futura, porque alteraría
+    el cálculo de los próximos cambios, y cada acción debe ser una conocida.
+    """
+    try:
+        fecha = date.fromisoformat(form.get("fecha") or "")
+    except ValueError:
+        return None, "Fecha inválida."
+    if fecha > hoy_ecuador():
+        return None, "La fecha no puede ser posterior a hoy."
+    for comp in componentes:
+        accion = form.get(f"accion_{comp.id}")
+        if accion and accion not in ACCIONES_VALIDAS:
+            return None, f"Acción no válida para {comp.nombre}."
+    return fecha, None
 
 
 def _es_envio_repetido(equipo_id, tecnico_id, fecha, firma):
@@ -287,18 +309,17 @@ def editar_mantenimiento(mant_id):
     ).scalars().all()
 
     if request.method == "POST":
-        fecha_str = request.form.get("fecha")
-        try:
-            fecha = date.fromisoformat(fecha_str)
-        except (TypeError, ValueError):
-            flash("Fecha inválida.", "danger")
+        fecha, error = _leer_fecha_y_acciones(request.form, componentes)
+        tecnico_id = request.form.get("tecnico_id", type=int) or mant.tecnico_id
+        if not error and tecnico_id != mant.tecnico_id and tecnico_id not in {t.id for t in tecnicos}:
+            error = "El técnico elegido no existe o está desactivado."
+        if error:
+            flash(error, "danger")
             return render_template(
                 "maintenance/editar.html",
                 mant=mant, equipo=equipo, componentes=componentes,
                 detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
             )
-
-        tecnico_id = request.form.get("tecnico_id", type=int) or mant.tecnico_id
 
         nuevos_detalles = []
         for comp in componentes:
