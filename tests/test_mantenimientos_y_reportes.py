@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 
 from app import db
+from app.blueprints.reports import _equipos_de_zona
 from app.models.maintenance import DetalleMantenimiento
 from app.services.report_service import (
     get_reporte_cliente, get_reporte_componentes_cambiados, get_reporte_zona,
@@ -148,3 +149,37 @@ def test_reportes_de_algo_que_no_existe(web):
     assert web.get("/reports/zona/999/pdf").status_code == 404
     assert web.get("/reports/cliente/999").status_code == 404
     assert web.get("/reports/cliente/999/pdf").status_code == 404
+
+
+def test_inicio_ordena_por_urgencia_y_cuenta_toda_la_zona(web, datos, factory):
+    al_dia = datos["equipo"]
+    vencido = factory.equipo(al_dia.tipo_equipo, zona=al_dia.zona,
+                             cliente=factory.cliente("Cliente Vencido"),
+                             fecha_instalacion=datos["hoy"] - timedelta(days=400))
+
+    with web.application.test_request_context():
+        filas, resumen = _equipos_de_zona(al_dia.zona_id, datos["hoy"], "")
+        en_plazo, resumen_filtrado = _equipos_de_zona(al_dia.zona_id, datos["hoy"], "en_plazo")
+
+    assert [f["equipo"] for f in filas] == [vencido, al_dia]
+    assert [f["equipo"] for f in en_plazo] == [al_dia]
+    assert resumen == resumen_filtrado == {"vencidos": 1, "proximos": 0, "total": 1}
+
+
+def test_si_falla_al_editar_se_conservan_los_detalles(web, datos, monkeypatch):
+    mant, filtro = datos["valido"], datos["filtro"]
+
+    def falla():
+        raise RuntimeError("sin conexión")
+
+    monkeypatch.setattr(db.session, "commit", falla)
+    r = web.post(f"/maintenance/{mant.id}/editar",
+                 data={"fecha": datos["hoy"].isoformat(), f"accion_{filtro.id}": "limpieza"})
+
+    assert "Error al guardar" in r.get_data(as_text=True)
+    assert [d.accion for d in db.session.get(type(mant), mant.id).detalles] == ["reemplazo"]
+
+
+def test_head_del_formulario_no_guarda(web, datos):
+    assert web.head(f"/maintenance/nuevo/{datos['equipo'].id}").status_code == 200
+    assert web.head(f"/maintenance/{datos['valido'].id}/editar").status_code == 200
