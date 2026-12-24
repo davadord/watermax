@@ -4,6 +4,7 @@ from flask import Blueprint, render_template, redirect, url_for, flash, request,
 from flask_login import login_required, current_user
 from sqlalchemy import select, delete
 
+from app.utils.fechas import hoy_ecuador
 from app import db
 from app.models.client import Cliente, Zona, TIPOS_IDENTIFICADOR
 from app.models.equipment import TipoEquipo, Componente, TipoEquipoComponente, EquipoInstalado
@@ -514,14 +515,14 @@ def nuevo_equipo():
             flash("Cliente, zona, tipo de equipo y fecha son obligatorios.", "danger")
             return render_template("admin/equipo_form.html",
                                    clientes=clientes, tipos_equipo=tipos_equipo,
-                                   zonas=zonas, equipo=None, today=date.today(),
+                                   zonas=zonas, equipo=None, today=hoy_ecuador(),
                                    cliente_preseleccionado=cliente_preseleccionado)
         fecha_instalacion = date.fromisoformat(fecha_str)
-        if fecha_instalacion > date.today():
+        if fecha_instalacion > hoy_ecuador():
             flash("La fecha de instalación no puede ser futura.", "danger")
             return render_template("admin/equipo_form.html",
                                    clientes=clientes, tipos_equipo=tipos_equipo,
-                                   zonas=zonas, equipo=None, today=date.today(),
+                                   zonas=zonas, equipo=None, today=hoy_ecuador(),
                                    cliente_preseleccionado=cliente_preseleccionado)
         equipo = EquipoInstalado(
             cliente_id=int(cliente_id),
@@ -538,7 +539,7 @@ def nuevo_equipo():
         return redirect(url_for("admin.equipos"))
     return render_template("admin/equipo_form.html",
                            clientes=clientes, tipos_equipo=tipos_equipo,
-                           zonas=zonas, equipo=None, today=date.today(),
+                           zonas=zonas, equipo=None, today=hoy_ecuador(),
                            cliente_preseleccionado=cliente_preseleccionado)
 
 
@@ -564,14 +565,14 @@ def editar_equipo(id):
             flash("Cliente, zona, tipo de equipo y fecha son obligatorios.", "danger")
             return render_template("admin/equipo_form.html",
                                    clientes=clientes, tipos_equipo=tipos_equipo,
-                                   zonas=zonas, equipo=equipo, today=date.today(),
+                                   zonas=zonas, equipo=equipo, today=hoy_ecuador(),
                                    cliente_preseleccionado=None)
         fecha_instalacion = date.fromisoformat(fecha_str)
-        if fecha_instalacion > date.today():
+        if fecha_instalacion > hoy_ecuador():
             flash("La fecha de instalación no puede ser futura.", "danger")
             return render_template("admin/equipo_form.html",
                                    clientes=clientes, tipos_equipo=tipos_equipo,
-                                   zonas=zonas, equipo=equipo, today=date.today(),
+                                   zonas=zonas, equipo=equipo, today=hoy_ecuador(),
                                    cliente_preseleccionado=None)
         equipo.cliente_id = int(cliente_id)
         equipo.tipo_equipo_id = int(tipo_equipo_id)
@@ -585,7 +586,7 @@ def editar_equipo(id):
         return redirect(url_for("admin.equipos"))
     return render_template("admin/equipo_form.html",
                            clientes=clientes, tipos_equipo=tipos_equipo,
-                           zonas=zonas, equipo=equipo, today=date.today(),
+                           zonas=zonas, equipo=equipo, today=hoy_ecuador(),
                            cliente_preseleccionado=None)
 
 
@@ -618,7 +619,7 @@ def reactivar_equipo(id):
         flash("Equipo no encontrado o ya está activo.", "danger")
         return redirect(url_for("admin.equipos"))
     equipo.activo = True
-    equipo.fecha_reactivacion = date.today()
+    equipo.fecha_reactivacion = hoy_ecuador()
     db.session.commit()
     invalidar_cache_resumen_global()
     flash(f"Equipo {equipo.numero_serie or equipo.tipo_equipo.nombre} reactivado. El motor predictivo usará esta fecha como punto de partida.", "success")

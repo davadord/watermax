@@ -4,6 +4,8 @@ mismo mantenimiento dos veces.
 """
 from datetime import date
 
+from app.utils.fechas import hoy_ecuador
+
 from app import db
 from app.models.maintenance import Mantenimiento
 
@@ -24,7 +26,7 @@ def _contar(equipo):
 
 def test_doble_envio_identico_guarda_un_solo_mantenimiento(app, factory):
     cliente, equipo, filtro = _preparar(app, factory)
-    datos = {"fecha": date.today().isoformat(), f"accion_{filtro.id}": "reemplazo"}
+    datos = {"fecha": hoy_ecuador().isoformat(), f"accion_{filtro.id}": "reemplazo"}
 
     primera = cliente.post(f"/maintenance/nuevo/{equipo.id}", data=datos)
     segunda = cliente.post(f"/maintenance/nuevo/{equipo.id}", data=datos, follow_redirects=True)
@@ -36,7 +38,7 @@ def test_doble_envio_identico_guarda_un_solo_mantenimiento(app, factory):
 
 def test_envio_con_otras_acciones_si_se_guarda(app, factory):
     cliente, equipo, filtro = _preparar(app, factory)
-    hoy = date.today().isoformat()
+    hoy = hoy_ecuador().isoformat()
 
     cliente.post(f"/maintenance/nuevo/{equipo.id}", data={"fecha": hoy, f"accion_{filtro.id}": "reemplazo"})
     cliente.post(f"/maintenance/nuevo/{equipo.id}", data={"fecha": hoy, f"accion_{filtro.id}": "limpieza"})
