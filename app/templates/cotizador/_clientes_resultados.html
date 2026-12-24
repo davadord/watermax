@@ -12,6 +12,7 @@
   <li>
     <button type="button" class="wm-coti-opcion is-nuevo"
             hx-post="{{ url_for('cotizador.crear_cliente') }}" hx-vals='{{ {"nombre": q}|tojson }}'
+            hx-confirm="¿Crear un cliente nuevo llamado «{{ q }}»?"
             hx-target="#seccion-cliente" hx-swap="outerHTML">
       <span>+ Crear «{{ q }}»</span>
     </button>

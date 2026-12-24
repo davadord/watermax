@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template, request, Response, abort, flash, redirect, url_for
 from flask_login import login_required
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload
 
 from datetime import date, timedelta
 from app.utils.fechas import hoy_ecuador
@@ -18,6 +19,27 @@ from app.services.report_service import (
 from app.utils.decorators import role_required
 
 reports_bp = Blueprint("reports", __name__)
+
+
+def _equipos_urgentes(resumen):
+    """Equipos más urgentes del resumen en caché, con su cliente y zona al día."""
+    filas = resumen.get("urgentes", [])
+    if not filas:
+        return []
+    equipos = db.session.execute(
+        select(EquipoInstalado)
+        .where(
+            EquipoInstalado.id.in_([f["equipo_id"] for f in filas]),
+            EquipoInstalado.activo == True,
+        )
+        .options(
+            joinedload(EquipoInstalado.cliente),
+            joinedload(EquipoInstalado.zona),
+            joinedload(EquipoInstalado.tipo_equipo),
+        )
+    ).scalars().all()
+    por_id = {e.id: e for e in equipos}
+    return [{**f, "equipo": por_id[f["equipo_id"]]} for f in filas if f["equipo_id"] in por_id]
 
 
 @reports_bp.route("/dashboard")
@@ -69,6 +91,7 @@ def dashboard():
         }
 
     resumen_global = get_resumen_global()
+    urgentes = [] if zona_id else _equipos_urgentes(resumen_global)
 
     return render_template(
         "reports/dashboard.html",
@@ -79,6 +102,7 @@ def dashboard():
         mantenimientos_hoy=mantenimientos_hoy,
         resumen_global=resumen_global,
         resumen_zona=resumen_zona,
+        urgentes=urgentes,
         today=hoy_ecuador().isoformat(),
     )
 

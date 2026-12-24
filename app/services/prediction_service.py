@@ -17,6 +17,7 @@ URGENCIA_PROXIMO = "proximo"
 URGENCIA_EN_PLAZO = "en_plazo"
 
 UMBRAL_ALERTA_DIAS = 15
+MAXIMO_URGENTES_INICIO = 8
 
 
 def _get_historial_reemplazos_map():
@@ -293,6 +294,16 @@ def get_resumen_global(force_refresh=False):
             "vencidos": sum(1 for i in criticos if i["urgencia_maxima"] == URGENCIA_VENCIDO),
             "proximos": sum(1 for i in criticos if i["urgencia_maxima"] == URGENCIA_PROXIMO),
             "total": len(criticos),
+            # Los más urgentes para el inicio (#53): datos sueltos, no objetos ORM.
+            "urgentes": [
+                {
+                    "equipo_id": i["equipo"].id,
+                    "urgencia": i["urgencia_maxima"],
+                    "componente": i["componentes_criticos"][0]["componente"].nombre,
+                    "dias": i["componentes_criticos"][0]["dias_restantes"],
+                }
+                for i in criticos[:MAXIMO_URGENTES_INICIO]
+            ],
         }
         _resumen_estado = (resumen, time.monotonic())
         return resumen

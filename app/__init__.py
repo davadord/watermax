@@ -49,6 +49,10 @@ def create_app(config_name="default"):
     app.register_blueprint(enlace_bp, url_prefix="/c")  # enlace público, sin login
     app.register_blueprint(pwa_bp)  # manifest, service worker y assetlinks (APK)
 
+    from app.utils.telefonos import telefono_internacional, telefono_whatsapp
+    app.add_template_filter(telefono_internacional)
+    app.add_template_filter(telefono_whatsapp)
+
     @app.after_request
     def cabeceras_seguridad(respuesta):
         """Cabeceras de seguridad en todas las páginas (issue #58)."""
