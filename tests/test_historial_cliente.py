@@ -3,7 +3,7 @@ Issue #44: el historial del cliente marcaba como vencidos equipos con un
 reemplazo reciente, porque tomaba la fecha más antigua de todo el historial.
 Ahora usa el mismo cálculo que «Críticos».
 """
-from datetime import date, timedelta
+from datetime import timedelta
 
 from app import db
 from app.utils.fechas import hoy_ecuador

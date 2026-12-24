@@ -25,3 +25,9 @@ def test_a_las_20h_de_ecuador_sigue_siendo_el_mismo_dia():
 def test_a_mediodia_coinciden():
     with _con_utc(2026, 12, 24, 17):
         assert fechas.hoy_ecuador().isoformat() == "2026-12-24"
+
+
+def test_ahora_utc_no_lleva_zona_horaria():
+    # Las columnas DateTime de la base guardan UTC sin zona.
+    with _con_utc(2026, 12, 24, 1):
+        assert fechas.ahora_utc().isoformat() == "2026-12-24T01:00:00"

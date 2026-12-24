@@ -2,8 +2,8 @@
 Poblar BD con 2.000 equipos sintéticos para tests JMeter — issue #16.
 
 Uso:
-    python seed_jmeter.py              # development (local)
-    python seed_jmeter.py production   # PythonAnywhere
+    python scripts/seed_jmeter.py              # development (local)
+    python scripts/seed_jmeter.py production   # PythonAnywhere
 
 Prerequisito: setup_db.py ejecutado (zonas + tipos + usuarios base).
 Idempotente: si ya hay equipos WMX-* no inserta nada.

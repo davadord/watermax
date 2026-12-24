@@ -9,7 +9,7 @@ equipos críticos y los PDF tengan contenido predecible durante las sesiones:
     4 equipos VENCIDOS · 3 PRÓXIMOS a vencer · 11 EN PLAZO
 
 Preserva los usuarios (cuentas de login). Limpia y recrea el resto.
-Uso:  python seed_demo.py
+Uso:  python scripts/seed_demo.py
 
 Equipo sugerido para la tarea T4 del guion (registrar mantenimiento sin
 alterar el listado de críticos): el marcado como [T4] al final del resumen.

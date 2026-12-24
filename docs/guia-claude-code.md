@@ -30,7 +30,7 @@ abre la pantalla web de esta misma app (TWA con Bubblewrap).
 7. Textos de pantalla en español neutro, cortos, pensados para el celular.
 8. Nada de claves, tokens ni datos personales en el repositorio. El membrete de Watermax
    (RUC, teléfono, dirección) se sube desde la pantalla de configuración, no se versiona.
-9. Los scripts `seed_*.py` borran datos: solo se corren con `WATERMAX_PERMITIR_SEED=si`
+9. Los scripts `scripts/seed_*.py` borran datos: solo se corren con `WATERMAX_PERMITIR_SEED=si`
    y contra una base de prueba.
 10. Al cerrar el sprint, actualizar `docs/current-state.md` y, si cambió la estructura,
     `docs/architecture.md`.

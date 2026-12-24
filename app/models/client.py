@@ -1,5 +1,5 @@
 from app import db
-from datetime import datetime
+from app.utils.fechas import ahora_utc
 
 
 class Zona(db.Model):
@@ -27,7 +27,7 @@ class Cliente(db.Model):
     direccion = db.Column(db.String(250))
     email = db.Column(db.String(120))
     activo = db.Column(db.Boolean, default=True)
-    creado_en = db.Column(db.DateTime, default=datetime.utcnow)
+    creado_en = db.Column(db.DateTime, default=ahora_utc)
     equipos = db.relationship("EquipoInstalado", backref="cliente", lazy=True)
 
     def __repr__(self):
