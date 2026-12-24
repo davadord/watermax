@@ -250,9 +250,9 @@ def eliminar_zona(id):
     if not zona:
         flash("Zona no encontrada.", "danger")
         return redirect(url_for("admin.zonas"))
-    equipos_activos = [e for e in zona.equipos if e.activo]
-    if equipos_activos:
-        flash(f"No se puede eliminar: la zona {zona.nombre} tiene equipos instalados activos.", "danger")
+    # También cuentan los desactivados: conservan su historial y su zona.
+    if zona.equipos:
+        flash(f"No se puede eliminar: la zona {zona.nombre} tiene equipos registrados (activos o desactivados).", "danger")
         return redirect(url_for("admin.zonas"))
     db.session.delete(zona)
     db.session.commit()
@@ -350,6 +350,12 @@ def _guardar_componentes(tipo, form, componentes):
 
 # ── Componentes ───────────────────────────────────────────────────────────────
 
+def _leer_intervalo(form):
+    """Meses del intervalo nominal, o None si no es un entero positivo."""
+    meses = form.get("intervalo_nominal", type=int)
+    return meses if meses and meses > 0 else None
+
+
 @admin_bp.route("/componentes")
 @login_required
 @role_required(*_admin_roles)
@@ -367,10 +373,14 @@ def nuevo_componente():
         if not nombre:
             flash("El nombre es obligatorio.", "danger")
             return render_template("admin/componente_form.html", componente=None)
+        intervalo = _leer_intervalo(request.form)
+        if intervalo is None:
+            flash("El intervalo debe ser un número entero de meses, desde 1.", "danger")
+            return render_template("admin/componente_form.html", componente=None)
         comp = Componente(
             nombre=nombre,
             descripcion=request.form.get("descripcion") or None,
-            intervalo_nominal=int(request.form.get("intervalo_nominal")),
+            intervalo_nominal=intervalo,
         )
         db.session.add(comp)
         db.session.commit()
@@ -392,9 +402,13 @@ def editar_componente(id):
         if not nombre:
             flash("El nombre es obligatorio.", "danger")
             return render_template("admin/componente_form.html", componente=comp)
+        intervalo = _leer_intervalo(request.form)
+        if intervalo is None:
+            flash("El intervalo debe ser un número entero de meses, desde 1.", "danger")
+            return render_template("admin/componente_form.html", componente=comp)
         comp.nombre = nombre
         comp.descripcion = request.form.get("descripcion") or None
-        comp.intervalo_nominal = int(request.form.get("intervalo_nominal"))
+        comp.intervalo_nominal = intervalo
         db.session.commit()
         flash(f"Componente {comp.nombre} actualizado.", "success")
         return redirect(url_for("admin.componentes"))
@@ -489,6 +503,17 @@ def equipos():
                            q=q)
 
 
+def _leer_fecha_instalacion(texto):
+    """Devuelve (fecha, error)."""
+    try:
+        fecha = date.fromisoformat(texto)
+    except ValueError:
+        return None, "Fecha de instalación inválida."
+    if fecha > hoy_ecuador():
+        return None, "La fecha de instalación no puede ser futura."
+    return fecha, None
+
+
 @admin_bp.route("/equipos/nuevo", methods=["GET", "POST"])
 @login_required
 @role_required(*_admin_roles)
@@ -517,9 +542,9 @@ def nuevo_equipo():
                                    clientes=clientes, tipos_equipo=tipos_equipo,
                                    zonas=zonas, equipo=None, today=hoy_ecuador(),
                                    cliente_preseleccionado=cliente_preseleccionado)
-        fecha_instalacion = date.fromisoformat(fecha_str)
-        if fecha_instalacion > hoy_ecuador():
-            flash("La fecha de instalación no puede ser futura.", "danger")
+        fecha_instalacion, error = _leer_fecha_instalacion(fecha_str)
+        if error:
+            flash(error, "danger")
             return render_template("admin/equipo_form.html",
                                    clientes=clientes, tipos_equipo=tipos_equipo,
                                    zonas=zonas, equipo=None, today=hoy_ecuador(),
@@ -567,9 +592,9 @@ def editar_equipo(id):
                                    clientes=clientes, tipos_equipo=tipos_equipo,
                                    zonas=zonas, equipo=equipo, today=hoy_ecuador(),
                                    cliente_preseleccionado=None)
-        fecha_instalacion = date.fromisoformat(fecha_str)
-        if fecha_instalacion > hoy_ecuador():
-            flash("La fecha de instalación no puede ser futura.", "danger")
+        fecha_instalacion, error = _leer_fecha_instalacion(fecha_str)
+        if error:
+            flash(error, "danger")
             return render_template("admin/equipo_form.html",
                                    clientes=clientes, tipos_equipo=tipos_equipo,
                                    zonas=zonas, equipo=equipo, today=hoy_ecuador(),
