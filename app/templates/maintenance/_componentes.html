@@ -1,0 +1,65 @@
+{# Componentes del mantenimiento como tarjetas con botones grandes (issue #47).
+   Envía los mismos campos que antes: accion_<id> y notas_<id>. #}
+{% macro bulk() %}
+<div class="wm-bulk" role="group" aria-label="Aplicar acción a todos">
+  <button type="button" class="btn btn-sm btn-outline-success" data-bulk-action="reemplazo">Todo reemplazo</button>
+  <button type="button" class="btn btn-sm btn-outline-info" data-bulk-action="limpieza">Todo limpieza</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-bulk-action="revision">Todo revisión</button>
+  <button type="button" class="btn btn-sm btn-light" data-bulk-action="">Limpiar</button>
+</div>
+{% endmacro %}
+
+{% macro lista(componentes, detalles_map={}) %}
+{% set acciones = [("", "Nada", "light"), ("reemplazo", "Reemplazo", "success"),
+                   ("limpieza", "Limpieza", "info"), ("revision", "Revisión", "secondary")] %}
+<div class="wm-comp-list">
+  {% for comp in componentes %}
+  {% set det = detalles_map.get(comp.id) %}
+  {% set actual = det.accion if det else "" %}
+  <div class="wm-comp{% if actual %} wm-comp-marcado{% endif %}" data-comp>
+    <div>
+      <strong>{{ comp.nombre }}</strong>
+      <div class="text-muted small">
+        Cada {{ comp.intervalo_nominal }} mes{% if comp.intervalo_nominal != 1 %}es{% endif %}
+      </div>
+    </div>
+    <div class="wm-comp-acciones" role="radiogroup" aria-label="Acción para {{ comp.nombre }}">
+      {% for valor, texto, color in acciones %}
+      {% set rid = "accion_" ~ comp.id ~ "_" ~ (valor or "nada") %}
+      <input type="radio" class="btn-check wm-accion" name="accion_{{ comp.id }}" id="{{ rid }}"
+             value="{{ valor }}" autocomplete="off" {% if actual == valor %}checked{% endif %}>
+      <label class="btn btn-outline-{{ color }}{% if not valor %} border text-body{% endif %}" for="{{ rid }}">{{ texto }}</label>
+      {% endfor %}
+    </div>
+    <input type="text" name="notas_{{ comp.id }}" class="form-control form-control-sm"
+           maxlength="200" placeholder="Notas (opcional)" aria-label="Notas de {{ comp.nombre }}"
+           value="{{ det.notas if det and det.notas else '' }}">
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro script() %}
+<script>
+(function () {
+  function marcar(tarjeta) {
+    var elegido = tarjeta.querySelector("input.wm-accion:checked");
+    tarjeta.classList.toggle("wm-comp-marcado", !!(elegido && elegido.value));
+  }
+  document.querySelectorAll("[data-comp]").forEach(function (tarjeta) {
+    tarjeta.addEventListener("change", function () { marcar(tarjeta); });
+  });
+  document.querySelectorAll("[data-bulk-action]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var val = btn.dataset.bulkAction;
+      document.querySelectorAll("[data-comp]").forEach(function (tarjeta) {
+        tarjeta.querySelectorAll("input.wm-accion").forEach(function (r) {
+          r.checked = r.value === val;
+        });
+        marcar(tarjeta);
+      });
+    });
+  });
+})();
+</script>
+{% endmacro %}
