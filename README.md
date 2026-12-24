@@ -11,7 +11,7 @@ Stack:
 - MySQL 8
 - Bootstrap 5.3
 - Flask-Login, Flask-WTF, Flask-Migrate
-- WeasyPrint 68.1 + reportlab
+- reportlab (PDF)
 
 ---
 

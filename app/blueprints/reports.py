@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, Response, abort
+from flask import Blueprint, render_template, request, Response, abort, current_app
 from flask_login import login_required
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -12,6 +12,7 @@ from app.services.prediction_service import (
     calcular_vencimientos, get_equipos_criticos, get_resumen_global,
     URGENCIA_VENCIDO, URGENCIA_PROXIMO,
 )
+from app.services.pdf_cliente import build_reporte_cliente_pdf
 from app.services.report_service import (
     get_reporte_zona, get_reporte_cliente, build_reporte_zona_pdf,
     get_reporte_componentes_cambiados, ESTADOS_POR_FILTRO,
@@ -181,6 +182,7 @@ def pdf_zona(zona_id):
     try:
         pdf = build_reporte_zona_pdf(datos)
     except Exception:
+        current_app.logger.exception("Falló el PDF de la zona %s", zona_id)
         abort(503)
     slug = datos["zona"].nombre.lower().replace(" ", "-")
     fecha_nombre = datos["fecha_ref"].strftime("%Y-%m-%d")
@@ -214,7 +216,6 @@ def configurar_reporte_cliente(cliente_id):
 @reports_bp.route("/cliente/<int:cliente_id>/pdf")
 @login_required
 def pdf_cliente(cliente_id):
-    from weasyprint import HTML
     equipo_id = request.args.get("equipo_id", type=int)
     desde_str = request.args.get("desde")
     hasta_str = request.args.get("hasta")
@@ -230,10 +231,10 @@ def pdf_cliente(cliente_id):
     datos = get_reporte_cliente(cliente_id, equipo_id=equipo_id, desde=desde, hasta=hasta)
     if not datos["cliente"]:
         abort(404)
-    html = render_template("reports/pdf_cliente.html", **datos)
     try:
-        pdf = HTML(string=html).write_pdf()
+        pdf = build_reporte_cliente_pdf(datos)
     except Exception:
+        current_app.logger.exception("Falló el PDF del cliente %s", cliente_id)
         abort(503)
     slug = datos["cliente"].nombre.lower().replace(" ", "-")
     return Response(

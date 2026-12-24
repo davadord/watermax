@@ -183,13 +183,13 @@ def get_reporte_componentes_cambiados(desde, hasta, zona_id=None, cliente_id=Non
 # tiempo en su motor de layout CSS) y no alcanzaba el criterio JMeter <=5 s en PA
 # Developer. reportlab (Platypus, layout imperativo sin motor CSS) rinde ~5x más
 # rápido y libera los workers de PA. Ver docs/decisions.md D16. El PDF de cliente
-# sigue en WeasyPrint. Import reportlab lazy (igual que WeasyPrint en AGENTS.md).
+# está en pdf_cliente.py (D18) y reutiliza los colores y ayudas de aquí.
 
-_AZUL = "#0d6efd"
+AZUL = "#0d6efd"
 _ROJO = "#dc3545"
 _NARANJA = "#fd7e14"
 _VERDE = "#198754"
-_GRIS = "#6c757d"
+GRIS = "#6c757d"
 _TINTE_VENCIDO = "#fbeeec"
 _TINTE_PROXIMO = "#fbf1e2"
 _TINTE_EN_PLAZO = "#eaf5ef"
@@ -201,38 +201,28 @@ _ESTADO_POR_URGENCIA = {
     "en_plazo": ("En plazo", _VERDE, _TINTE_EN_PLAZO),
 }
 
+TINTE_POR_URGENCIA = {u: tinte for u, (_, _, tinte) in _ESTADO_POR_URGENCIA.items()}
+
 _MESES = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
           "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
 
-def _fecha_larga(d):
+def fecha_larga(d):
     return f"{d.day} de {_MESES[d.month]} de {d.year}"
 
 
-def _esc(v):
+def esc(v):
     return escape(str(v)) if v is not None else ""
 
 
 def _badge(texto, fondo):
-    return f'<font backColor="{fondo}" color="white"> {_esc(texto)} </font>'
+    return f'<font backColor="{fondo}" color="white"> {esc(texto)} </font>'
 
 
-def build_reporte_zona_pdf(datos):
-    """Renderiza el reporte de zona a PDF (bytes) con reportlab.
-
-    `datos` es la salida de get_reporte_zona(): zona, items, resumen, fecha_ref,
-    fecha_generacion. Replica el contenido del diseño bloque-por-equipo (#30):
-    encabezado, 4 cajas de resumen, un bloque por equipo (cliente, tipo, serie,
-    estado y sus componentes vencidos/próximos con fecha, días y fuente).
-    """
-    from reportlab.lib.pagesizes import A4, landscape
-    from reportlab.lib.units import cm
+def lienzo_numerado(ancho_pagina):
+    """Canvas de reportlab que escribe «Página X de Y» al pie de cada página."""
     from reportlab.lib import colors
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.lib.enums import TA_RIGHT, TA_CENTER
-    from reportlab.platypus import (
-        SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether,
-    )
+    from reportlab.lib.units import cm
     from reportlab.pdfgen import canvas
 
     class NumberedCanvas(canvas.Canvas):
@@ -251,11 +241,31 @@ def build_reporte_zona_pdf(datos):
             for state in self._saved_page_states:
                 self.__dict__.update(state)
                 self.setFont("Helvetica", 8)
-                self.setFillColor(colors.HexColor(_GRIS))
-                self.drawCentredString(landscape(A4)[0] / 2.0, 1.0 * cm,
+                self.setFillColor(colors.HexColor(GRIS))
+                self.drawCentredString(ancho_pagina / 2.0, 1.0 * cm,
                                        f"Página {self._pageNumber} de {num_pages}")
                 canvas.Canvas.showPage(self)
             canvas.Canvas.save(self)
+
+    return NumberedCanvas
+
+
+def build_reporte_zona_pdf(datos):
+    """Renderiza el reporte de zona a PDF (bytes) con reportlab.
+
+    `datos` es la salida de get_reporte_zona(): zona, items, resumen, fecha_ref,
+    fecha_generacion. Replica el contenido del diseño bloque-por-equipo (#30):
+    encabezado, 4 cajas de resumen, un bloque por equipo (cliente, tipo, serie,
+    estado y sus componentes vencidos/próximos con fecha, días y fuente).
+    """
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.units import cm
+    from reportlab.lib import colors
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.enums import TA_RIGHT, TA_CENTER
+    from reportlab.platypus import (
+        SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether,
+    )
 
     zona = datos["zona"]
     resumen = datos["resumen"]
@@ -271,37 +281,37 @@ def build_reporte_zona_pdf(datos):
     ancho = doc.width
 
     st_brand = ParagraphStyle("brand", fontName="Helvetica-Bold", fontSize=16,
-                              textColor=colors.HexColor(_AZUL), leading=18)
+                              textColor=colors.HexColor(AZUL), leading=18)
     st_sub = ParagraphStyle("sub", fontName="Helvetica", fontSize=8,
-                            textColor=colors.HexColor(_GRIS), leading=10)
+                            textColor=colors.HexColor(GRIS), leading=10)
     st_meta = ParagraphStyle("meta", fontName="Helvetica", fontSize=8,
-                             textColor=colors.HexColor(_GRIS), alignment=TA_RIGHT,
+                             textColor=colors.HexColor(GRIS), alignment=TA_RIGHT,
                              leading=11)
     st_num = ParagraphStyle("num", fontName="Helvetica-Bold", fontSize=18,
                             alignment=TA_CENTER, leading=20)
     st_lbl = ParagraphStyle("lbl", fontName="Helvetica", fontSize=7.5,
-                            textColor=colors.HexColor(_GRIS), alignment=TA_CENTER,
+                            textColor=colors.HexColor(GRIS), alignment=TA_CENTER,
                             leading=9)
     st_thead = ParagraphStyle("thead", fontName="Helvetica-Bold", fontSize=7.5,
-                              textColor=colors.HexColor(_GRIS), leading=10,
+                              textColor=colors.HexColor(GRIS), leading=10,
                               spaceBefore=2, spaceAfter=2)
     st_head = ParagraphStyle("ehead", fontName="Helvetica", fontSize=9, leading=12)
     st_comp = ParagraphStyle("comp", fontName="Helvetica", fontSize=8.5, leading=11)
     st_comp_dias = ParagraphStyle("comp_dias", parent=st_comp, fontName="Helvetica",
-                                  textColor=colors.HexColor(_GRIS))
+                                  textColor=colors.HexColor(GRIS))
     st_comp_estado = ParagraphStyle("comp_estado", parent=st_comp, fontName="Helvetica-Bold")
     st_footer = ParagraphStyle("footer", fontName="Helvetica", fontSize=7.5,
-                               textColor=colors.HexColor(_GRIS), leading=10)
+                               textColor=colors.HexColor(GRIS), leading=10)
     st_vacio = ParagraphStyle("vacio", fontName="Helvetica", fontSize=9,
-                              textColor=colors.HexColor(_GRIS))
+                              textColor=colors.HexColor(GRIS))
 
     flow = []
 
     izq = [Paragraph("Watermax", st_brand),
            Paragraph("Sistema de gestión de mantenimiento preventivo", st_sub)]
     der = [Paragraph(f'<b><font size="11" color="#212529">Reporte por zona — '
-                     f'{_esc(zona.nombre)}</font></b>', st_meta),
-           Paragraph(f"Proyección al: {_fecha_larga(datos['fecha_ref'])}", st_meta),
+                     f'{esc(zona.nombre)}</font></b>', st_meta),
+           Paragraph(f"Proyección al: {fecha_larga(datos['fecha_ref'])}", st_meta),
            Paragraph(f"Generado: {datos['fecha_generacion'].strftime('%d/%m/%Y')}",
                      st_meta)]
     header = Table([[izq, der]], colWidths=[ancho * 0.55, ancho * 0.45])
@@ -311,19 +321,19 @@ def build_reporte_zona_pdf(datos):
         ("RIGHTPADDING", (0, 0), (-1, -1), 0),
         ("TOPPADDING", (0, 0), (-1, -1), 0),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-        ("LINEBELOW", (0, 0), (-1, -1), 2, colors.HexColor(_AZUL)),
+        ("LINEBELOW", (0, 0), (-1, -1), 2, colors.HexColor(AZUL)),
     ]))
     flow.append(header)
     flow.append(Spacer(1, 12))
 
     cajas = [
-        (resumen["total"], "Total equipos", _AZUL),
+        (resumen["total"], "Total equipos", AZUL),
         (resumen["vencidos"], "Con vencidos", _ROJO),
         (resumen["proximos"], "Próximos a vencer", _NARANJA),
         (resumen["en_plazo"], "En plazo", _VERDE),
     ]
     fila = [[Paragraph(f'<font color="{c}">{n}</font>', st_num),
-             Paragraph(_esc(lbl).upper(), st_lbl)] for (n, lbl, c) in cajas]
+             Paragraph(esc(lbl).upper(), st_lbl)] for (n, lbl, c) in cajas]
     nb = len(cajas)
     gap = 0.18 * cm
     wbox = (ancho - gap * (nb - 1)) / nb
@@ -363,12 +373,12 @@ def build_reporte_zona_pdf(datos):
             else:
                 estado = _badge("En plazo", _VERDE)
 
-            dirpart = (f' <font color="{_GRIS}">· {_esc(eq.cliente.direccion)}</font>'
+            dirpart = (f' <font color="{GRIS}">· {esc(eq.cliente.direccion)}</font>'
                        if eq.cliente.direccion else "")
             head = (
-                f"<b>{_esc(eq.cliente.nombre)}</b>{dirpart}"
-                f'  {_badge(eq.tipo_equipo.nombre, _GRIS)}'
-                f'  <font face="Courier">{_esc(eq.numero_serie or "—")}</font>'
+                f"<b>{esc(eq.cliente.nombre)}</b>{dirpart}"
+                f'  {_badge(eq.tipo_equipo.nombre, GRIS)}'
+                f'  <font face="Courier">{esc(eq.numero_serie or "—")}</font>'
                 f"  {estado}"
             )
             if item["n_vencidos"]:
@@ -391,7 +401,7 @@ def build_reporte_zona_pdf(datos):
                     plazo = f"en {d} d"
                 nombre_estado, color_estado, tinte_fila = _ESTADO_POR_URGENCIA[v["urgencia"]]
                 filas_tabla.append([
-                    Paragraph(f'<b>{_esc(v["componente"].nombre)}</b>', st_comp),
+                    Paragraph(f'<b>{esc(v["componente"].nombre)}</b>', st_comp),
                     Paragraph(f'vence {v["fecha_proyectada"].strftime("%d/%m/%Y")} — {plazo}',
                               st_comp_dias),
                     Paragraph(f'<font color="{color_estado}">{nombre_estado}</font>',
@@ -418,9 +428,9 @@ def build_reporte_zona_pdf(datos):
     flow.append(Spacer(1, 16))
     pie = (f"Watermax · Reporte generado automáticamente el "
            f"{datos['fecha_generacion'].strftime('%d/%m/%Y')} · "
-           f"Zona: {_esc(zona.nombre)}")
+           f"Zona: {esc(zona.nombre)}")
     if zona.descripcion:
-        pie += f" — {_esc(zona.descripcion)}"
+        pie += f" — {esc(zona.descripcion)}"
     pie_tbl = Table([[Paragraph(pie, st_footer)]], colWidths=[ancho])
     pie_tbl.setStyle(TableStyle([
         ("LINEABOVE", (0, 0), (-1, -1), 0.5, colors.HexColor("#dee2e6")),
@@ -429,5 +439,5 @@ def build_reporte_zona_pdf(datos):
     ]))
     flow.append(pie_tbl)
 
-    doc.build(flow, canvasmaker=NumberedCanvas)
+    doc.build(flow, canvasmaker=lienzo_numerado(landscape(A4)[0]))
     return buf.getvalue()
