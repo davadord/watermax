@@ -55,9 +55,7 @@ source ~/.virtualenvs/watermax-env/bin/activate
 
 Si existe acceso a MySQL, hacer un dump de la base de datos antes de cualquier cambio importante:
 
-```bash
-mysqldump -u <usuario> -p <nombre_db> > backup_watermax_$(date +%F_%H%M%S).sql
-```
+El comando y cómo recuperar los datos están en [`restauracion.md`](restauracion.md), sección 1.
 
 Si la base de datos es gestionada por PythonAnywhere, también es útil guardar un export local o un respaldo en una carpeta del proyecto o en la nube.
 

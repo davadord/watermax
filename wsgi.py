@@ -12,8 +12,9 @@ DESPLIEGUE INICIAL EN PYTHONANYWHERE
 4. Inicializar la base de datos (solo la primera vez):
        python setup_db.py          # crea tablas + datos iniciales
        flask db stamp head         # marca migraciones como aplicadas
-5. Para cambios de esquema futuros:
-       flask db migrate -m "descripcion"
+   Si hay un respaldo, NO ejecutar esos dos pasos: ver docs/restauracion.md.
+5. Para cambios de esquema futuros (las migraciones vienen en el repo;
+   nunca ejecutar "flask db migrate" en producción):
        flask db upgrade
 6. En la consola web de PA, apuntar el fichero WSGI a este archivo
    y ajustar 'project_home' si la ruta no coincide.
