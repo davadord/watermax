@@ -86,6 +86,8 @@ migraron 25 usos de `.query` legacy en `admin.py`, `auth.py`, `reports.py` y
 
 ## D6 — WeasyPrint 68.1 con import lazy y try/except
 
+> Reemplazada por D18 (dic-2026): el proyecto ya no usa WeasyPrint.
+
 **Decisión:** `from weasyprint import HTML` se importa dentro de cada función de ruta PDF.
 Cada generación de PDF está envuelta en `try/except Exception → abort(503)`.
 
@@ -229,7 +231,7 @@ El badge de alertas solo es relevante en el módulo de reportes.
 
 **Decisión:** El reporte por zona (`/reports/zona/<id>/pdf`) se genera con **reportlab**
 (Platypus) en `report_service.build_reporte_zona_pdf(datos)`, sin template HTML.
-El reporte por cliente sigue en WeasyPrint. Ambos motores conviven.
+El reporte por cliente siguió en WeasyPrint hasta dic-2026 (ver D18).
 
 **Razón:** El criterio de rendimiento de #16 exige PDF mean ≤ 5000 ms en PythonAnywhere
 Developer. El profiling con cProfile (#30) mostró que el render del reporte de zona era
@@ -325,3 +327,17 @@ C1 cumple (criterio ≤ 2000 ms). Issue #16 cerrado 2026-06-01.**
 - `reports.dashboard()` usa `get_resumen_global()`; `app/__init__.inject_globals()`
   lee `get_resumen_global()["vencidos"]` para el badge.
 - Invalidación en los 7 sitios de escritura de `maintenance.py` y `admin.py`.
+
+---
+
+## D18 — El PDF de cliente también usa reportlab; se quita WeasyPrint
+
+**Decisión:** `/reports/cliente/<id>/pdf` se genera en `app/services/pdf_cliente.py` con
+reportlab. Se eliminan la plantilla `reports/pdf_cliente.html`, WeasyPrint y la
+preparación de GTK en `run.py`. [#56]
+
+**Razón:** un solo motor de PDF. WeasyPrint necesitaba GTK en Windows, sumaba una librería
+que mantener al día por seguridad y tardaba más en generar el mismo reporte.
+
+**Impacto:** el contenido es el mismo. La fecha de generación sale con el mes en español
+(antes salía en inglés) y la letra pasa de DejaVu Sans a Helvetica.

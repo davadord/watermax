@@ -85,7 +85,6 @@ El proyecto usa:
 - mysqlclient
 - Flask-Migrate
 - bcrypt
-- WeasyPrint 68.1
 - reportlab
 
 Estas dependencias están declaradas en `requirements.txt` y deben instalarse en el entorno de production de PA.
@@ -262,9 +261,9 @@ Tras el reload, validar los siguientes puntos:
 
 ## 9. Consideraciones de producción específicas de PA
 
-### WeasyPrint y librerías del sistema
+### Reportes PDF
 
-PythonAnywhere ya tiene el entorno base para ejecutar Flask, pero hay que revisar que la app pueda generar PDF sin errores. Si el PDF falla:
+Los PDF se generan con reportlab, que no necesita librerías del sistema. Si un PDF falla:
 
 - revisar logs de error
 - confirmar que las dependencias están instaladas
@@ -333,7 +332,7 @@ Solución:
 Solución:
 
 - revisar el log de errores
-- confirmar que WeasyPrint está disponible en el entorno
+- confirmar que reportlab está instalado en el entorno
 - validar que la ruta de la app es la correcta y que el proyecto está activo
 
 ### Error al iniciar la app

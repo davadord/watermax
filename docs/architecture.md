@@ -11,7 +11,7 @@ El acceso a datos usa SQLAlchemy 2.0 exclusivamente.
 ```
 Navegador → Flask (blueprints) → Services → SQLAlchemy 2.0 → MySQL 8
                                      ↕
-                               WeasyPrint (PDF)
+                               reportlab (PDF)
 ```
 
 ---
@@ -20,13 +20,8 @@ Navegador → Flask (blueprints) → Services → SQLAlchemy 2.0 → MySQL 8
 
 | Archivo | Contexto | Qué hace |
 |---------|----------|----------|
-| `run.py` | Desarrollo (Windows) | Inyecta PATH GTK condicionalmente (`os.path.isdir`), llama `create_app("development")` |
+| `run.py` | Desarrollo (Windows) | Llama `create_app("development")` |
 | `wsgi.py` | Producción (PythonAnywhere) | Expone `application = create_app("production")`. Sin código Windows-específico |
-
-**Nota GTK/WeasyPrint:**
-- Windows: `run.py` inyecta `C:\Program Files\GTK3-Runtime Win64\bin` en PATH solo si el
-  directorio existe. Condicional — no falla si GTK no está instalado al arrancar.
-- Linux/PythonAnywhere: las librerías GTK se instalan vía `apt`. No se requiere inyección.
 
 ---
 
@@ -125,10 +120,7 @@ Rutas:
 - `GET /reports/zona/<id>/pdf` — PDF de zona (acepta `?fecha=YYYY-MM-DD`)
 - `GET /reports/cliente/<id>/pdf` — PDF de cliente (historial completo + proyección)
 
-Import de WeasyPrint siempre **lazy** (dentro de la función de ruta, no al top del módulo)
-para que la app arranque correctamente en entornos sin GTK.
-
-Cada ruta PDF tiene `try/except Exception → abort(503)` para errores de generación.
+Cada ruta PDF tiene `try/except Exception → abort(503)` y deja el error en el log.
 
 ### `/cotizador` — `app/blueprints/cotizador.py`
 
@@ -333,35 +325,18 @@ Controla visibilidad de elementos de admin en templates sin necesidad de import.
 
 ## Generación de PDFs
 
-Dos motores según el reporte (ver `docs/decisions.md` D16):
+Todos los PDF se generan con **reportlab 4.5.1** (Platypus), sin plantillas HTML
+(ver `docs/decisions.md` D16 y D18).
 
-**Reporte por zona** (`/reports/zona/<id>/pdf`): **reportlab 4.5.1** (Platypus).
-`report_service.build_reporte_zona_pdf(datos)` arma los flowables y devuelve los
-bytes del PDF. Sin template HTML. Migrado de WeasyPrint en #30 porque el motor de
-layout CSS de WeasyPrint era CPU-bound y no alcanzaba el criterio JMeter (<=5 s en
-PA Developer); reportlab rinde ~5x más rápido en la misma máquina.
+- **Zona** (`/reports/zona/<id>/pdf`): `report_service.build_reporte_zona_pdf(datos)`.
+- **Cliente** (`/reports/cliente/<id>/pdf`): `pdf_cliente.build_reporte_cliente_pdf(datos)`.
 
-**Reporte por cliente** (`/reports/cliente/<id>/pdf`): **WeasyPrint 68.1 + GTK3**,
-template standalone `reports/pdf_cliente.html` con CSS inline (no hereda de
-`base.html`). WeasyPrint maneja paginación automática vía el CSS del template.
-
-Flujo de la ruta zona (reportlab):
 ```python
-datos = get_reporte_zona(zona_id, fecha=fecha)
+datos = get_reporte_cliente(cliente_id, ...)
 try:
-    pdf = build_reporte_zona_pdf(datos)   # import reportlab lazy dentro
+    pdf = build_reporte_cliente_pdf(datos)
 except Exception:
-    abort(503)
-return Response(pdf, mimetype="application/pdf", ...)
-```
-
-Flujo de la ruta cliente (WeasyPrint):
-```python
-from weasyprint import HTML          # import lazy
-html = render_template("reports/pdf_cliente.html", **datos)
-try:
-    pdf = HTML(string=html).write_pdf()
-except Exception:
+    current_app.logger.exception(...)
     abort(503)
 return Response(pdf, mimetype="application/pdf", ...)
 ```

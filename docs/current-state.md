@@ -158,7 +158,7 @@ Optimización pendiente trasladada al issue #30:
   JMeter p7/p7b → dashboard max 1.460/456 ms, 0 fallos de assertion.**
 - PDF por zona migrado a reportlab (#30, D16): render local 1228→244 ms (5.0x).
   **Confirmado en PA (p6→p7): 8.845 → 1.353 ms mean, consistente < 5 s.** El PDF por
-  cliente sigue en WeasyPrint. Antes de la migración: WeasyPrint 8-12 s en PA Developer
+  cliente también pasó a reportlab en dic-2026 (#56, D18). Antes de la migración: WeasyPrint 8-12 s en PA Developer
   (CPU-bound), no cumplía el criterio #16 ≤ 5 s.
 - `setup_db.py` está en el repo (commit b6a33a5). Sin dependencias externas para reproducir el entorno.
 

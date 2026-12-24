@@ -220,7 +220,7 @@ Revisar el error log de PythonAnywhere para detectar:
 - `NameError`
 - `ImportError`
 - problemas de MySQL
-- errores con WeasyPrint/reportlab
+- errores con reportlab
 
 ---
 
