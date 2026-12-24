@@ -49,6 +49,18 @@ def create_app(config_name="default"):
     app.register_blueprint(enlace_bp, url_prefix="/c")  # enlace público, sin login
     app.register_blueprint(pwa_bp)  # manifest, service worker y assetlinks (APK)
 
+    @app.after_request
+    def cabeceras_seguridad(respuesta):
+        """Cabeceras de seguridad en todas las páginas (issue #58)."""
+        respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
+        respuesta.headers.setdefault("X-Frame-Options", "DENY")
+        respuesta.headers.setdefault("Referrer-Policy", "same-origin")
+        # El proxy de PythonAnywhere termina el HTTPS, así que request.is_secure
+        # no sirve. Los navegadores ignoran HSTS si llega por http.
+        if not app.debug and not app.testing:
+            respuesta.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return respuesta
+
     from flask import redirect, url_for
     from flask_login import current_user
 

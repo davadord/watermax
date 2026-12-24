@@ -84,7 +84,7 @@ def login():
     return render_template("auth/login.html")
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])  # POST: un enlace ajeno no puede cerrar la sesión (#58)
 @login_required
 def logout():
     logout_user()
