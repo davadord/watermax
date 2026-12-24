@@ -154,6 +154,8 @@ No guardar esta clave en el repositorio ni en archivos versionados.
 
 ## 6. Inicializar la base de datos
 
+> Solo para una instalación sin datos. Si tienes un respaldo, sáltate esta sección y sigue [`restauracion.md`](restauracion.md).
+
 En la consola de PythonAnywhere, dentro del repositorio:
 
 ```bash
