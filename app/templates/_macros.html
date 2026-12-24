@@ -184,3 +184,28 @@
         style="z-index: 1000; max-height: 16rem; overflow-y: auto;"></ul>
   </div>
 {% endmacro %}
+
+{# Botones de llamar y WhatsApp de un cliente (issue #53). No muestra nada si el
+   teléfono falta o no se reconoce; WhatsApp solo aparece con celulares.
+   compacto=True deja solo los íconos desde 768 px, para tablas. #}
+{% macro botones_contacto(cliente, mensaje="", compacto=False) %}
+{% set tel = cliente.telefono | telefono_internacional %}
+{% set wa = cliente.telefono | telefono_whatsapp %}
+{% if tel %}
+<a href="tel:+{{ tel }}" class="btn btn-outline-primary btn-sm d-print-none" title="Llamar"
+   aria-label="Llamar a {{ cliente.nombre }}"><i class="bi bi-telephone-fill"></i><span class="ms-1{% if compacto %} d-md-none{% endif %}">Llamar</span></a>
+{% endif %}
+{% if wa %}
+<a href="https://wa.me/{{ wa }}{% if mensaje %}?text={{ mensaje | urlencode }}{% endif %}"
+   target="_blank" rel="noopener" class="btn btn-outline-success btn-sm d-print-none" title="WhatsApp"
+   aria-label="WhatsApp a {{ cliente.nombre }}"><i class="bi bi-whatsapp"></i><span class="ms-1{% if compacto %} d-md-none{% endif %}">WhatsApp</span></a>
+{% endif %}
+{% endmacro %}
+
+{% macro mensaje_visita(equipo, componente) -%}
+Hola, le saluda Watermax. A su equipo {{ equipo.tipo_equipo.nombre }} le corresponde el mantenimiento de: {{ componente }}. ¿Qué día podemos visitarlo?
+{%- endmacro %}
+
+{% macro dias_texto(dias) -%}
+{% if dias < 0 %}hace {{ -dias }} d{% elif dias == 0 %}hoy{% else %}en {{ dias }} d{% endif %}
+{%- endmacro %}

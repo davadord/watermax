@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, empty_state %}
+{% from "_macros.html" import page_header, empty_state, botones_contacto, mensaje_visita %}
 {% block title %}Equipos críticos — Watermax{% endblock %}
 
 {% block content %}
@@ -69,11 +69,11 @@
 {% else %}
   <p class="text-muted small mb-3 d-print-none">
     {{ equipos_criticos|length }} equipo{% if equipos_criticos|length != 1 %}s{% endif %} con vencimientos.
-    <span class="text-muted">Haz clic en una fila para ver todos los componentes.</span>
+    <span class="text-muted">Toca un equipo para ver todos los componentes.</span>
   </p>
 
   <div class="table-responsive">
-    <table class="table table-hover align-middle">
+    <table class="table wm-stack table-hover align-middle">
       <thead class="table-light">
         <tr>
           <th class="d-print-none" style="width:1.5rem"></th>
@@ -96,7 +96,7 @@
           <tr class="{% if item.urgencia_maxima == 'vencido' %}table-danger{% else %}table-warning{% endif %} wm-critico-row"
               data-target="#{{ row_id }}"
               aria-expanded="false" style="cursor:pointer">
-            <td class="d-print-none text-center">
+            <td class="d-print-none text-center d-none d-md-table-cell">
               <i class="bi bi-chevron-right wm-chevron" style="font-size:.75rem; transition:transform .2s"></i>
             </td>
             <td class="fw-semibold">{{ item.equipo.cliente.nombre }}</td>
@@ -125,7 +125,8 @@
                 <span class="wm-status wm-status-warn"><i class="bi bi-clock"></i> Próximo</span>
               {% endif %}
             </td>
-            <td class="text-end d-print-none">
+            <td class="actions text-end text-nowrap d-print-none">
+              {{ botones_contacto(item.equipo.cliente, mensaje_visita(item.equipo, peor.componente.nombre), compacto=True) }}
               <a href="{{ url_for('maintenance.nuevo_mantenimiento', equipo_id=item.equipo.id) }}"
                  class="btn btn-primary btn-sm"
                  onclick="event.stopPropagation()">
@@ -141,7 +142,7 @@
                 <p class="small fw-semibold text-muted mb-2 text-uppercase">
                   Componentes críticos — {{ item.equipo.tipo_equipo.nombre }}
                 </p>
-                <table class="table table-sm mb-0">
+                <table class="table wm-stack table-sm mb-0">
                   <thead class="table-light">
                     <tr>
                       <th>Componente</th>

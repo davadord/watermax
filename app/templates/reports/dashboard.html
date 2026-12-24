@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, empty_state %}
+{% from "_macros.html" import page_header, empty_state, botones_contacto, mensaje_visita, dias_texto %}
 {% block title %}Dashboard — Watermax{% endblock %}
 {% block content %}
 
@@ -64,7 +64,7 @@
 
 {% set resumen = resumen_zona if zona_id else resumen_global %}
 <div class="row g-3 mb-4">
-  <div class="col-sm-4">
+  <div class="col-4">
     <div class="card text-center border-danger">
       <div class="card-body py-3">
         <div class="fs-2 fw-bold text-danger">{{ resumen.vencidos }}</div>
@@ -72,15 +72,15 @@
       </div>
     </div>
   </div>
-  <div class="col-sm-4">
+  <div class="col-4">
     <div class="card text-center border-warning">
       <div class="card-body py-3">
-        <div class="fs-2 fw-bold text-warning">{{ resumen.proximos }}</div>
+        <div class="fs-2 fw-bold text-warning-emphasis">{{ resumen.proximos }}</div>
         <div class="small text-muted">Próximos a vencer</div>
       </div>
     </div>
   </div>
-  <div class="col-sm-4">
+  <div class="col-4">
     <div class="card text-center">
       <div class="card-body py-3">
         <div class="fs-2 fw-bold">{{ resumen.total }}</div>
@@ -90,21 +90,46 @@
   </div>
 </div>
 {% if not zona_id %}
-  {% if resumen_global.total > 0 %}
-    <div class="text-end mb-3">
-      <a href="{{ url_for('reports.criticos') }}" class="btn btn-outline-danger btn-sm">
-        <i class="bi bi-exclamation-triangle-fill"></i> Ver todos los equipos críticos
-      </a>
+  {% if urgentes %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <h2 class="h5 mb-0">Lo más urgente</h2>
+    <a href="{{ url_for('reports.criticos') }}" class="btn btn-outline-danger btn-sm">
+      <i class="bi bi-exclamation-triangle-fill"></i> Ver los {{ resumen_global.total }} críticos
+    </a>
+  </div>
+  <div class="wm-urgentes mb-3">
+    {% for u in urgentes %}
+    <div class="card {% if u.urgencia == 'vencido' %}border-danger{% else %}border-warning{% endif %}">
+      <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <strong>{{ u.equipo.cliente.nombre }}</strong>
+          <span class="wm-status {% if u.urgencia == 'vencido' %}wm-status-bad{% else %}wm-status-warn{% endif %} ms-1">
+            {{ 'Vencido' if u.urgencia == 'vencido' else 'Vence' }} {{ dias_texto(u.dias) }}
+          </span>
+          <div class="small text-muted">
+            {{ u.componente }} · {{ u.equipo.tipo_equipo.nombre }} · {{ u.equipo.zona.nombre }}
+          </div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          {{ botones_contacto(u.equipo.cliente, mensaje_visita(u.equipo, u.componente)) }}
+          <a href="{{ url_for('maintenance.nuevo_mantenimiento', equipo_id=u.equipo.id) }}"
+             class="btn btn-primary btn-sm"><i class="bi bi-clipboard2-plus"></i> Registrar</a>
+        </div>
+      </div>
     </div>
-  {% endif %}
+    {% endfor %}
+  </div>
+  <p class="text-muted small">Elige una zona arriba para ver la operación completa de ese sector.</p>
+  {% else %}
   <div class="card">
     <div class="card-body">
       {{ empty_state(
-        title="Selecciona una zona para ver el detalle",
-        message="El dashboard muestra los equipos con mantenimientos vencidos o próximos. Filtra por zona para ver la operación del día.",
-        icon="geo-alt") }}
+        title="Todo al día",
+        message="No hay mantenimientos vencidos ni próximos a vencer. Elige una zona para ver todos sus equipos.",
+        icon="check-circle") }}
     </div>
   </div>
+  {% endif %}
 {% elif not mantenimientos_hoy %}
   <div class="alert alert-success">
     <i class="bi bi-check-circle-fill"></i>
@@ -191,6 +216,7 @@
         </table>
       </div>
       <div class="card-footer text-end bg-white">
+        {{ botones_contacto(item.equipo.cliente) }}
         <a href="{{ url_for('maintenance.historial_equipo', equipo_id=item.equipo.id) }}"
            class="btn btn-outline-secondary btn-sm">
           <i class="bi bi-clock-history"></i> Historial
