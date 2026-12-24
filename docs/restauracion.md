@@ -33,6 +33,21 @@ zcat ~/respaldos/watermax_AAAA-MM-DD_HHMM.sql.gz | tail -1
 
 Descarga una copia a tu PC desde la pestaña *Files*. Un respaldo que solo está en PythonAnywhere se pierde junto con la cuenta. El archivo contiene datos de clientes: no lo subas al repositorio, que es público.
 
+### Respaldo diario automático
+
+`scripts/respaldo_diario.sh` hace lo mismo que el comando anterior, comprueba que el archivo quedó completo y guarda los últimos 14 días en `~/respaldos/diario`. No toca los respaldos manuales.
+
+1. Pruébalo una vez en una consola Bash. Debe terminar en `Respaldo listo` y no pedir la clave:
+
+   ```bash
+   bash ~/watermax/scripts/respaldo_diario.sh
+   ```
+
+   Si aparece `Access denied`, falta la clave en `~/.my.cnf`.
+2. En la pestaña *Tasks*, crea una tarea diaria a las **07:00** (hora UTC, 2 de la mañana en Ecuador) con ese mismo comando.
+3. Al día siguiente, revisa en el registro de la tarea que diga `Respaldo listo`.
+4. Una vez por semana, descarga el más reciente a tu PC desde *Files*.
+
 ---
 
 ## 2. Probar el respaldo sin tocar la app
