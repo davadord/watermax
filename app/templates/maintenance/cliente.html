@@ -30,15 +30,7 @@
 {% else %}
 {% for equipo in equipos %}
 {% set mantenimientos = equipo.mantenimientos | sort(attribute='fecha', reverse=True) %}
-{% set vencimientos = [] %}
-{% for m in mantenimientos %}
-  {% for d in m.detalles %}
-    {% if d.proximo_mantenimiento %}
-      {% set _ = vencimientos.append(d.proximo_mantenimiento) %}
-    {% endif %}
-  {% endfor %}
-{% endfor %}
-{% set proximo = (vencimientos | min) if vencimientos else none %}
+{% set proximo = proximos.get(equipo.id) %}
 {% set vencido = proximo and proximo < hoy %}
 {% set por_vencer = proximo and not vencido and (proximo - hoy).days <= 15 %}
 

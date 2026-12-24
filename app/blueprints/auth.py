@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from datetime import datetime, timedelta
 from sqlalchemy import select
@@ -43,6 +43,17 @@ def intentar_login(user, password, ahora=None):
     if user.intentos_fallidos >= UMBRAL_INTENTOS_FALLIDOS:
         user.bloqueado_hasta = ahora + DURACION_BLOQUEO
     return LOGIN_CONTRASENA_INCORRECTA
+
+
+def renovar_sesion_propia(usuario):
+    """Tras cambiar la contraseña propia, renueva la sesión de este equipo.
+
+    El cambio de contraseña invalida todas las sesiones (issue #45); esta
+    llamada mantiene abierta solo la del equipo donde se hizo el cambio.
+    """
+    nombre_cookie = current_app.config.get("REMEMBER_COOKIE_NAME", "remember_token")
+    real = getattr(usuario, "_get_current_object", lambda: usuario)()
+    login_user(real, remember=nombre_cookie in request.cookies)
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -115,6 +126,7 @@ def perfil():
         else:
             current_user.set_password(password_nueva)
             db.session.commit()
+            renovar_sesion_propia(current_user)
             flash("Contraseña actualizada correctamente.", "success")
             return redirect(url_for("auth.perfil"))
 

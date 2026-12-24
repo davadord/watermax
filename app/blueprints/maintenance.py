@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
-from datetime import date
+from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload, joinedload
 
@@ -9,7 +9,11 @@ from app.models.maintenance import Mantenimiento, DetalleMantenimiento
 from app.models.equipment import EquipoInstalado
 from app.models.client import Cliente
 from app.models.user import Usuario
-from app.services.prediction_service import calcular_proximo_componente, invalidar_cache_resumen_global
+from app.services.prediction_service import (
+    calcular_proximo_componente,
+    calcular_vencimientos,
+    invalidar_cache_resumen_global,
+)
 from app.utils.decorators import role_required
 
 maintenance_bp = Blueprint("maintenance", __name__)
@@ -63,6 +67,15 @@ def nuevo_mantenimiento(equipo_id):
             flash("Fecha inválida.", "danger")
             return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=date.today())
 
+        firma = {
+            (comp.id, request.form.get(f"accion_{comp.id}"))
+            for comp in componentes
+            if request.form.get(f"accion_{comp.id}")
+        }
+        if firma and _es_envio_repetido(equipo.id, current_user.id, fecha, firma):
+            flash("Este mantenimiento ya estaba guardado.", "info")
+            return redirect(url_for("maintenance.historial_equipo", equipo_id=equipo.id))
+
         try:
             mant = Mantenimiento(
                 equipo_id=equipo.id,
@@ -115,6 +128,33 @@ def nuevo_mantenimiento(equipo_id):
     )
 
 
+VENTANA_REENVIO = timedelta(minutes=2)
+
+
+def _es_envio_repetido(equipo_id, tecnico_id, fecha, firma):
+    """True si el mismo técnico ya guardó este mismo mantenimiento hace instantes.
+
+    Protege del doble toque o del reenvío con mala señal (issue #50): mismo
+    equipo, técnico, fecha y componentes/acciones, creado en los últimos
+    2 minutos y no anulado.
+    """
+    desde = datetime.utcnow() - VENTANA_REENVIO
+    recientes = db.session.execute(
+        select(Mantenimiento)
+        .where(
+            Mantenimiento.equipo_id == equipo_id,
+            Mantenimiento.tecnico_id == tecnico_id,
+            Mantenimiento.fecha == fecha,
+            Mantenimiento.motivo_anulacion.is_(None),
+            Mantenimiento.creado_en >= desde,
+        )
+        .options(selectinload(Mantenimiento.detalles))
+    ).scalars().all()
+    return any(
+        {(d.componente_id, d.accion) for d in m.detalles} == firma for m in recientes
+    )
+
+
 @maintenance_bp.route("/cliente/<int:cliente_id>")
 @login_required
 @role_required(*_all_roles)
@@ -139,10 +179,20 @@ def historial_cliente(cliente_id):
         .all()
     )
     hoy = date.today()
+    # Próximo vencimiento por equipo con el mismo motor que «Críticos»
+    # (ignora mantenimientos anulados y reemplazos ya superados; issue #44).
+    proximos = {}
+    for equipo in equipos:
+        if not equipo.activo:
+            continue
+        fechas = [v["fecha_proyectada"] for v in calcular_vencimientos(equipo, hoy)]
+        if fechas:
+            proximos[equipo.id] = min(fechas)
     return render_template(
         "maintenance/cliente.html",
         cliente=cliente,
         equipos=equipos,
+        proximos=proximos,
         hoy=hoy,
     )
 
