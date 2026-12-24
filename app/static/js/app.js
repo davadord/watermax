@@ -9,6 +9,7 @@
     initSubmitGuard();
     initAutoFocus();
     initClientPicker();
+    initStackTables();
   });
 
   // Tooltips en cualquier elemento con data-bs-toggle="tooltip"
@@ -94,6 +95,22 @@
           if (hidden) hidden.value = "";
         });
         form.submit();
+      });
+    });
+  }
+
+  // Tablas apiladas en celular (issue #47): copia el texto de cada
+  // encabezado a data-label de sus celdas para mostrarlo encima del valor.
+  function initStackTables() {
+    document.querySelectorAll("table.wm-stack").forEach(function (table) {
+      var titulos = Array.prototype.map.call(
+        table.querySelectorAll("thead th"),
+        function (th) { return th.textContent.trim(); }
+      );
+      table.querySelectorAll("tbody tr").forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) {
+          if (titulos[i] && !td.hasAttribute("colspan")) td.setAttribute("data-label", titulos[i]);
+        });
       });
     });
   }

@@ -369,3 +369,65 @@ body {
 .wm-estado-perdida { background: #f1f5f9; color: #64748b; }
 .wm-estados { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
 .wm-estados .btn { min-height: 44px; font-size: .9rem; padding: .25rem; }
+
+/* ─── Tablas apiladas en celular (issue #47) ─────────────────────────────────
+   Las tablas con .wm-stack se muestran como tarjetas bajo 768 px: cada fila es
+   un bloque y cada celda lleva su encabezado (data-label lo pone app.js). */
+@media (max-width: 767.98px) {
+  table.wm-stack thead { display: none; }
+  table.wm-stack, table.wm-stack tbody, table.wm-stack tr, table.wm-stack td {
+    display: block;
+    width: 100%;
+  }
+  table.wm-stack tr {
+    padding: .6rem .9rem;
+    border-bottom: 1px solid var(--wm-border);
+  }
+  table.wm-stack > :not(caption) > * > td {
+    border: 0;
+    padding: .2rem 0 !important;
+    max-width: none !important;
+    white-space: normal;
+  }
+  table.wm-stack td[data-label]:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: .72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: #64748b;
+  }
+  table.wm-stack td:first-child { font-size: 1.02rem; }
+  table.wm-stack td.actions {
+    text-align: left !important;
+    padding-top: .5rem !important;
+  }
+  table.wm-stack td.actions .btn { padding: .45rem .75rem !important; }
+  table.wm-stack td:empty { display: none; }
+}
+
+/* ─── Componentes del mantenimiento (issue #47) ──────────────────────────────
+   Una tarjeta por componente con botones grandes para elegir la acción. */
+.wm-comp-list { display: grid; gap: .6rem; margin-top: .75rem; }
+.wm-comp {
+  display: grid;
+  gap: .5rem;
+  padding: .75rem;
+  border: 1px solid var(--wm-border);
+  border-radius: .5rem;
+  background: #fff;
+}
+.wm-comp.wm-comp-marcado { border-color: #198754; background: #f3faf6; }
+.wm-comp-acciones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+.wm-comp-acciones .btn { padding: .55rem .25rem; font-size: .88rem; white-space: nowrap; }
+@media (max-width: 419.98px) {
+  .wm-comp-acciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .wm-comp { grid-template-columns: minmax(10rem, 1fr) minmax(20rem, 2fr) minmax(10rem, 1fr); align-items: center; }
+}
+.wm-bulk { display: flex; flex-wrap: wrap; gap: .3rem; }
+.wm-comp-acciones .btn { transition: none; }
+.wm-comp-acciones .btn-check:checked + .btn { font-weight: 600; }
+.wm-comp-acciones .btn-check:checked + .btn-outline-light { background: #e2e8f0; border-color: #94a3b8 !important; }
