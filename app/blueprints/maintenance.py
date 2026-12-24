@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import login_required, current_user
 from datetime import date, timedelta
 from sqlalchemy import select
@@ -64,75 +64,53 @@ def nuevo_mantenimiento(equipo_id):
         flash("Este equipo está desactivado: reactívalo antes de registrar mantenimientos.", "warning")
         return redirect(url_for("maintenance.historial_equipo", equipo_id=equipo.id))
 
-    if request.method == "POST":
-        fecha, error = _leer_fecha_y_acciones(request.form, componentes)
+    def mostrar_formulario(error=None):
         if error:
             flash(error, "danger")
-            return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador())
+        return render_template(
+            "maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador(),
+        )
 
-        firma = {
-            (comp.id, request.form.get(f"accion_{comp.id}"))
-            for comp in componentes
-            if request.form.get(f"accion_{comp.id}")
-        }
-        if firma and _es_envio_repetido(equipo.id, current_user.id, fecha, firma):
-            flash("Este mantenimiento ya estaba guardado.", "info")
-            return redirect(url_for("maintenance.historial_equipo", equipo_id=equipo.id))
+    if request.method != "POST":  # GET y HEAD
+        return mostrar_formulario()
 
-        try:
-            mant = Mantenimiento(
-                equipo_id=equipo.id,
-                tecnico_id=current_user.id,
-                fecha=fecha,
-                observaciones=request.form.get("observaciones") or None,
-                completado=True,
-            )
-            db.session.add(mant)
-            db.session.flush()
+    fecha, error = _leer_fecha_y_acciones(request.form, componentes)
+    if error:
+        return mostrar_formulario(error)
 
-            detalles = []
-            for comp in componentes:
-                accion = request.form.get(f"accion_{comp.id}")
-                if not accion:
-                    continue
-                proximo = None
-                if accion == "reemplazo":
-                    proximo = calcular_proximo_componente(equipo, comp, fecha)
-                detalles.append(DetalleMantenimiento(
-                    mantenimiento_id=mant.id,
-                    componente_id=comp.id,
-                    accion=accion,
-                    notas=request.form.get(f"notas_{comp.id}") or None,
-                    proximo_mantenimiento=proximo,
-                ))
+    firma = _acciones_elegidas(request.form, componentes)
+    if not firma:
+        return mostrar_formulario(SIN_COMPONENTES)
+    if _es_envio_repetido(equipo.id, current_user.id, fecha, firma):
+        flash("Este mantenimiento ya estaba guardado.", "info")
+        return redirect(url_for("maintenance.historial_equipo", equipo_id=equipo.id))
 
-            if not detalles:
-                db.session.rollback()
-                flash("Debe registrar al menos un componente.", "danger")
-                return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador())
+    try:
+        mant = Mantenimiento(
+            equipo_id=equipo.id,
+            tecnico_id=current_user.id,
+            fecha=fecha,
+            observaciones=request.form.get("observaciones") or None,
+            completado=True,
+        )
+        db.session.add(mant)
+        db.session.flush()
+        db.session.add_all(_armar_detalles(request.form, mant, equipo, componentes, fecha))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falló al registrar un mantenimiento del equipo %s", equipo_id)
+        return mostrar_formulario(ERROR_AL_GUARDAR)
 
-            for d in detalles:
-                db.session.add(d)
-            db.session.commit()
-            invalidar_cache_resumen_global()
-            flash("Mantenimiento registrado correctamente.", "success")
-            return redirect(url_for("maintenance.historial_equipo", equipo_id=equipo.id))
-
-        except Exception:
-            db.session.rollback()
-            flash("Error al guardar. Intente nuevamente.", "danger")
-            return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador())
-
-    return render_template(
-        "maintenance/form.html",
-        equipo=equipo,
-        componentes=componentes,
-        hoy=hoy_ecuador(),
-    )
+    invalidar_cache_resumen_global()
+    flash("Mantenimiento registrado correctamente.", "success")
+    return redirect(url_for("maintenance.historial_equipo", equipo_id=equipo.id))
 
 
 VENTANA_REENVIO = timedelta(minutes=2)
 ACCIONES_VALIDAS = ("reemplazo", "limpieza", "revision")
+SIN_COMPONENTES = "Debe registrar al menos un componente."
+ERROR_AL_GUARDAR = "Error al guardar. Intente nuevamente."
 
 
 def _leer_fecha_y_acciones(form, componentes):
@@ -152,6 +130,35 @@ def _leer_fecha_y_acciones(form, componentes):
         if accion and accion not in ACCIONES_VALIDAS:
             return None, f"Acción no válida para {comp.nombre}."
     return fecha, None
+
+
+def _acciones_elegidas(form, componentes):
+    """Conjunto de (componente_id, acción) marcados en el formulario."""
+    return {
+        (comp.id, form.get(f"accion_{comp.id}"))
+        for comp in componentes
+        if form.get(f"accion_{comp.id}")
+    }
+
+
+def _armar_detalles(form, mant, equipo, componentes, fecha):
+    """Detalles del formulario. Solo un reemplazo calcula el próximo cambio."""
+    detalles = []
+    for comp in componentes:
+        accion = form.get(f"accion_{comp.id}")
+        if not accion:
+            continue
+        proximo = None
+        if accion == "reemplazo":
+            proximo = calcular_proximo_componente(equipo, comp, fecha)
+        detalles.append(DetalleMantenimiento(
+            mantenimiento_id=mant.id,
+            componente_id=comp.id,
+            accion=accion,
+            notas=form.get(f"notas_{comp.id}") or None,
+            proximo_mantenimiento=proximo,
+        ))
+    return detalles
 
 
 def _es_envio_repetido(equipo_id, tecnico_id, fecha, firma):
@@ -308,78 +315,46 @@ def editar_mantenimiento(mant_id):
         select(Usuario).where(Usuario.activo == True).order_by(Usuario.nombre)
     ).scalars().all()
 
-    if request.method == "POST":
-        fecha, error = _leer_fecha_y_acciones(request.form, componentes)
-        tecnico_id = request.form.get("tecnico_id", type=int) or mant.tecnico_id
-        if not error and tecnico_id != mant.tecnico_id and tecnico_id not in {t.id for t in tecnicos}:
-            error = "El técnico elegido no existe o está desactivado."
+    def mostrar_formulario(error=None):
         if error:
             flash(error, "danger")
-            return render_template(
-                "maintenance/editar.html",
-                mant=mant, equipo=equipo, componentes=componentes,
-                detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
-            )
+        return render_template(
+            "maintenance/editar.html",
+            mant=mant, equipo=equipo, componentes=componentes,
+            detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
+        )
 
-        nuevos_detalles = []
-        for comp in componentes:
-            accion = request.form.get(f"accion_{comp.id}")
-            if not accion:
-                continue
-            proximo = None
-            if accion == "reemplazo":
-                proximo = calcular_proximo_componente(equipo, comp, fecha)
-            nuevos_detalles.append(DetalleMantenimiento(
-                mantenimiento_id=mant.id,
-                componente_id=comp.id,
-                accion=accion,
-                notas=request.form.get(f"notas_{comp.id}") or None,
-                proximo_mantenimiento=proximo,
-            ))
+    if request.method != "POST":  # GET y HEAD
+        return mostrar_formulario()
 
-        if not nuevos_detalles:
-            flash("Debe registrar al menos un componente.", "danger")
-            return render_template(
-                "maintenance/editar.html",
-                mant=mant, equipo=equipo, componentes=componentes,
-                detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
-            )
+    fecha, error = _leer_fecha_y_acciones(request.form, componentes)
+    tecnico_id = request.form.get("tecnico_id", type=int) or mant.tecnico_id
+    if not error and tecnico_id != mant.tecnico_id and tecnico_id not in {t.id for t in tecnicos}:
+        error = "El técnico elegido no existe o está desactivado."
+    if not error and not _acciones_elegidas(request.form, componentes):
+        error = SIN_COMPONENTES
+    if error:
+        return mostrar_formulario(error)
 
-        try:
-            mant.fecha = fecha
-            mant.tecnico_id = tecnico_id
-            mant.observaciones = request.form.get("observaciones") or None
+    # Se arman antes de borrar los anteriores: el cálculo usa el historial guardado.
+    detalles = _armar_detalles(request.form, mant, equipo, componentes, fecha)
+    try:
+        mant.fecha = fecha
+        mant.tecnico_id = tecnico_id
+        mant.observaciones = request.form.get("observaciones") or None
+        for anterior in list(mant.detalles):
+            db.session.delete(anterior)
+        db.session.flush()
+        db.session.add_all(detalles)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falló al editar el mantenimiento %s", mant_id)
+        return mostrar_formulario(ERROR_AL_GUARDAR)
 
-            for d in list(mant.detalles):
-                db.session.delete(d)
-            db.session.flush()
-
-            for d in nuevos_detalles:
-                db.session.add(d)
-
-            db.session.commit()
-            invalidar_cache_resumen_global()
-            flash("Mantenimiento actualizado correctamente.", "success")
-            return redirect(url_for("maintenance.listado_mantenimientos"))
-
-        except Exception:
-            db.session.rollback()
-            flash("Error al guardar. Intente nuevamente.", "danger")
-            return render_template(
-                "maintenance/editar.html",
-                mant=mant, equipo=equipo, componentes=componentes,
-                detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
-            )
-
-    return render_template(
-        "maintenance/editar.html",
-        mant=mant,
-        equipo=equipo,
-        componentes=componentes,
-        detalles_map=detalles_map,
-        tecnicos=tecnicos,
-        hoy=hoy_ecuador(),
-    )
+    invalidar_cache_resumen_global()
+    flash("Mantenimiento actualizado correctamente.", "success")
+    return redirect(url_for("maintenance.listado_mantenimientos"))
 
 
 @maintenance_bp.route("/<int:mant_id>/anular", methods=["POST"])

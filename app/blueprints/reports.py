@@ -22,6 +22,51 @@ from app.utils.decorators import role_required
 reports_bp = Blueprint("reports", __name__)
 
 
+def _fecha_arg(nombre, por_defecto=None):
+    """Fecha AAAA-MM-DD de la URL; si falta o no es válida, `por_defecto`."""
+    try:
+        return date.fromisoformat(request.args.get(nombre) or "")
+    except ValueError:
+        return por_defecto
+
+
+def _equipos_de_zona(zona_id, fecha_ref, estado):
+    """Equipos de la zona, los más urgentes primero, y su conteo.
+
+    `estado` filtra las filas; el conteo es siempre de la zona completa.
+    """
+    equipos = db.session.execute(
+        select(EquipoInstalado).where(
+            EquipoInstalado.zona_id == zona_id, EquipoInstalado.activo == True
+        )
+    ).scalars().all()
+    urgencias = ESTADOS_POR_FILTRO.get(estado)
+    filas = []
+    con_vencidos = con_proximos = 0
+    for equipo in equipos:
+        vencimientos = calcular_vencimientos(equipo, fecha_ref=fecha_ref)
+        n_vencidos = sum(v["urgencia"] == URGENCIA_VENCIDO for v in vencimientos)
+        n_proximos = sum(v["urgencia"] == URGENCIA_PROXIMO for v in vencimientos)
+        if n_vencidos:
+            con_vencidos += 1
+        elif n_proximos:
+            con_proximos += 1
+
+        if urgencias is not None:
+            vencimientos = [v for v in vencimientos if v["urgencia"] in urgencias]
+            if not vencimientos:
+                continue
+        filas.append(((-n_vencidos, -n_proximos), {"equipo": equipo, "vencimientos": vencimientos}))
+
+    filas.sort(key=lambda fila: fila[0])
+    resumen = {
+        "vencidos": con_vencidos,
+        "proximos": con_proximos,
+        "total": con_vencidos + con_proximos,
+    }
+    return [fila for _, fila in filas], resumen
+
+
 def _equipos_urgentes(resumen):
     """Equipos más urgentes del resumen en caché, con su cliente y zona al día."""
     filas = resumen.get("urgentes", [])
@@ -48,48 +93,12 @@ def _equipos_urgentes(resumen):
 def dashboard():
     zona_id = request.args.get("zona_id", type=int)
     estado = request.args.get("estado", "")
-    fecha_str = request.args.get("fecha")
-    try:
-        fecha_ref = date.fromisoformat(fecha_str) if fecha_str else hoy_ecuador()
-    except ValueError:
-        fecha_ref = hoy_ecuador()
+    fecha_ref = _fecha_arg("fecha", hoy_ecuador())
     zonas = db.session.execute(select(Zona).order_by(Zona.nombre)).scalars().all()
 
-    mantenimientos_hoy = []
-    resumen_zona = None
+    mantenimientos_hoy, resumen_zona = [], None
     if zona_id:
-        equipos = db.session.execute(
-            select(EquipoInstalado).where(
-                EquipoInstalado.zona_id == zona_id, EquipoInstalado.activo == True
-            )
-        ).scalars().all()
-        urgencias_filtro = ESTADOS_POR_FILTRO.get(estado)
-        equipos_vencidos = equipos_proximos = 0
-        for equipo in equipos:
-            vencimientos_equipo = calcular_vencimientos(equipo, fecha_ref=fecha_ref)
-            n_vencidos = sum(1 for v in vencimientos_equipo if v["urgencia"] == URGENCIA_VENCIDO)
-            n_proximos = sum(1 for v in vencimientos_equipo if v["urgencia"] == URGENCIA_PROXIMO)
-            if n_vencidos:
-                equipos_vencidos += 1
-            elif n_proximos:
-                equipos_proximos += 1
-
-            vencimientos = vencimientos_equipo
-            if urgencias_filtro is not None:
-                vencimientos = [v for v in vencimientos if v["urgencia"] in urgencias_filtro]
-                if not vencimientos:
-                    continue
-            mantenimientos_hoy.append({
-                "equipo": equipo,
-                "vencimientos": vencimientos,
-                "_sort": (-n_vencidos, -n_proximos),
-            })
-        mantenimientos_hoy.sort(key=lambda x: x["_sort"])
-        resumen_zona = {
-            "vencidos": equipos_vencidos,
-            "proximos": equipos_proximos,
-            "total": equipos_vencidos + equipos_proximos,
-        }
+        mantenimientos_hoy, resumen_zona = _equipos_de_zona(zona_id, fecha_ref, estado)
 
     resumen_global = get_resumen_global()
     urgentes = [] if zona_id else _equipos_urgentes(resumen_global)
@@ -135,16 +144,8 @@ def criticos():
 @login_required
 @role_required("propietario", "administrativo")
 def componentes_cambiados():
-    hasta_str = request.args.get("hasta")
-    desde_str = request.args.get("desde")
-    try:
-        hasta = date.fromisoformat(hasta_str) if hasta_str else hoy_ecuador()
-    except ValueError:
-        hasta = hoy_ecuador()
-    try:
-        desde = date.fromisoformat(desde_str) if desde_str else hasta - timedelta(days=90)
-    except ValueError:
-        desde = hasta - timedelta(days=90)
+    hasta = _fecha_arg("hasta", hoy_ecuador())
+    desde = _fecha_arg("desde", hasta - timedelta(days=90))
 
     zona_id = request.args.get("zona_id", type=int)
     cliente_id = request.args.get("cliente_id", type=int)
@@ -169,12 +170,7 @@ def componentes_cambiados():
 @reports_bp.route("/zona/<int:zona_id>/pdf")
 @login_required
 def pdf_zona(zona_id):
-    from datetime import date as date_type
-    fecha_str = request.args.get("fecha")
-    try:
-        fecha = date_type.fromisoformat(fecha_str) if fecha_str else None
-    except ValueError:
-        fecha = None
+    fecha = _fecha_arg("fecha")
     estado = request.args.get("estado") or None
     datos = get_reporte_zona(zona_id, fecha=fecha, estado=estado)
     if not datos["zona"]:
@@ -217,16 +213,7 @@ def configurar_reporte_cliente(cliente_id):
 @login_required
 def pdf_cliente(cliente_id):
     equipo_id = request.args.get("equipo_id", type=int)
-    desde_str = request.args.get("desde")
-    hasta_str = request.args.get("hasta")
-    try:
-        desde = date.fromisoformat(desde_str) if desde_str else None
-    except ValueError:
-        desde = None
-    try:
-        hasta = date.fromisoformat(hasta_str) if hasta_str else None
-    except ValueError:
-        hasta = None
+    desde, hasta = _fecha_arg("desde"), _fecha_arg("hasta")
 
     datos = get_reporte_cliente(cliente_id, equipo_id=equipo_id, desde=desde, hasta=hasta)
     if not datos["cliente"]:

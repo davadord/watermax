@@ -120,55 +120,53 @@ def foto_producto(id):
     return respuesta
 
 
-def _guardar_producto(producto):
-    """Valida el formulario y copia los datos al producto. True si quedó listo."""
-    form = request.form
+def _leer_producto(form, producto):
+    """Valida los campos de texto del formulario. Devuelve (campos, error)."""
     nombre = form.get("nombre", "").strip()
     if not nombre:
-        flash("El nombre es obligatorio.", "danger")
-        return False
+        return None, "El nombre es obligatorio."
 
     codigo = normalizar_codigo(form.get("codigo", ""))
     if not codigo:
         codigo = sugerir_codigo(nombre, excluir_id=producto.id)
     if codigo_en_uso(codigo, excluir_id=producto.id):
-        flash(f"El código {codigo} ya lo usa otro producto.", "danger")
-        return False
+        return None, f"El código {codigo} ya lo usa otro producto."
 
     try:
         precio = leer_precio(form.get("precio_referencia"))
     except ValueError as exc:
-        flash(str(exc), "danger")
-        return False
+        return None, str(exc)
 
     orden = form.get("orden_fijado", "").strip()
     if orden and (not orden.isdigit() or int(orden) < 1):
-        flash("El orden en «más usados» debe ser un número desde 1.", "danger")
-        return False
+        return None, "El orden en «más usados» debe ser un número desde 1."
 
-    archivo = request.files.get("foto")
-    datos_foto = None
-    if archivo and archivo.filename:
-        datos = archivo.read(TAMANO_MAXIMO_FOTO + 1)
-        if len(datos) > TAMANO_MAXIMO_FOTO:
-            flash("La foto pesa más de 15 MB.", "danger")
-            return False
-        try:
-            datos_foto = reducir_foto(datos)
-        except FotoInvalida as exc:
-            flash(str(exc), "danger")
-            return False
+    campos = {
+        "codigo": codigo,
+        "nombre": nombre,
+        "precio_referencia": precio,
+        "orden_fijado": int(orden) if orden else None,
+    }
+    for opcional in ("sublineas", "medida", "marca", "modelo"):
+        campos[opcional] = form.get(opcional, "").strip() or None
+    return campos, None
 
-    producto.codigo = codigo
-    producto.nombre = nombre
-    producto.sublineas = form.get("sublineas", "").strip() or None
-    producto.medida = form.get("medida", "").strip() or None
-    producto.marca = form.get("marca", "").strip() or None
-    producto.modelo = form.get("modelo", "").strip() or None
-    producto.precio_referencia = precio
-    producto.orden_fijado = int(orden) if orden else None
 
-    if form.get("quitar_foto") and producto.foto:
+def _leer_foto(archivo):
+    """Valida y reduce la foto subida. Devuelve (bytes o None, error)."""
+    if not archivo or not archivo.filename:
+        return None, None
+    datos = archivo.read(TAMANO_MAXIMO_FOTO + 1)
+    if len(datos) > TAMANO_MAXIMO_FOTO:
+        return None, "La foto pesa más de 15 MB."
+    try:
+        return reducir_foto(datos), None
+    except FotoInvalida as exc:
+        return None, str(exc)
+
+
+def _aplicar_foto(producto, datos_foto, quitar):
+    if quitar and producto.foto:
         # Las cotizaciones que usaban esta foto quedan sin foto (no se rompen).
         db.session.execute(
             update(VersionCotizacion)
@@ -181,6 +179,21 @@ def _guardar_producto(producto):
             producto.foto.contenido = datos_foto
         else:
             producto.foto = FotoProducto(contenido=datos_foto, tipo_contenido="image/jpeg")
+
+
+def _guardar_producto(producto):
+    """Valida el formulario y copia los datos al producto. True si quedó listo."""
+    campos, error = _leer_producto(request.form, producto)
+    datos_foto = None
+    if not error:
+        datos_foto, error = _leer_foto(request.files.get("foto"))
+    if error:
+        flash(error, "danger")
+        return False
+
+    for campo, valor in campos.items():
+        setattr(producto, campo, valor)
+    _aplicar_foto(producto, datos_foto, quitar=request.form.get("quitar_foto"))
     return True
 
 
