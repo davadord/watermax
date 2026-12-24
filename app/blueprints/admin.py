@@ -8,7 +8,7 @@ from app.utils.fechas import hoy_ecuador
 from app import db
 from app.models.client import Cliente, Zona, TIPOS_IDENTIFICADOR
 from app.models.equipment import TipoEquipo, Componente, TipoEquipoComponente, EquipoInstalado
-from app.blueprints.auth import renovar_sesion_propia
+from app.blueprints.auth import LONGITUD_MINIMA_PASSWORD, renovar_sesion_propia
 from app.models.user import Usuario
 from app.services.prediction_service import invalidar_cache_resumen_global
 from app.utils.decorators import role_required
@@ -732,6 +732,8 @@ def _validar_usuario(form, exclude_id, es_creacion):
         return f"Ya existe un usuario con el correo {email}."
     if es_creacion and not password:
         return "La contraseña es obligatoria."
+    if password and len(password) < LONGITUD_MINIMA_PASSWORD:
+        return f"La contraseña debe tener al menos {LONGITUD_MINIMA_PASSWORD} caracteres."
     if password and password != confirmar:
         return "Las contraseñas no coinciden."
     return None
