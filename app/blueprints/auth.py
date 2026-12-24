@@ -9,6 +9,10 @@ from app.models.user import Usuario
 auth_bp = Blueprint("auth", __name__)
 
 LOGIN_OK = "ok"
+MENSAJE_LOGIN_FALLIDO = (
+    "Correo o contraseña incorrectos. Tras 5 intentos fallidos, "
+    "la cuenta se bloquea 15 minutos."
+)
 LOGIN_CREDENCIALES_INVALIDAS = "credenciales_invalidas"
 LOGIN_BLOQUEADO = "bloqueado"
 LOGIN_CONTRASENA_INCORRECTA = "contrasena_incorrecta"
@@ -68,20 +72,14 @@ def login():
 
         resultado = intentar_login(user, password)
 
-        if resultado == LOGIN_CREDENCIALES_INVALIDAS:
-            flash("Credenciales incorrectas.", "danger")
-        elif resultado == LOGIN_BLOQUEADO:
-            flash("Cuenta bloqueada temporalmente. Intenta en 15 minutos.", "danger")
-        elif resultado == LOGIN_OK:
+        if resultado == LOGIN_OK:
             db.session.commit()
             login_user(user, remember=bool(request.form.get("recordar")))
             return redirect(url_for("reports.dashboard"))
-        else:
-            db.session.commit()
-            if user.bloqueado_hasta:
-                flash("Demasiados intentos. Cuenta bloqueada 15 minutos.", "danger")
-            else:
-                flash(f"Credenciales incorrectas. Intento {user.intentos_fallidos}/5.", "danger")
+        db.session.commit()
+        # Mismo mensaje en todos los casos, para no revelar qué correos tienen
+        # cuenta ni cuáles están bloqueadas (issue #52).
+        flash(MENSAJE_LOGIN_FALLIDO, "danger")
 
     return render_template("auth/login.html")
 

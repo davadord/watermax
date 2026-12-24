@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload, joinedload
 
+from app.utils.fechas import hoy_ecuador
 from app import db
 from app.models.maintenance import Mantenimiento, DetalleMantenimiento
 from app.models.equipment import EquipoInstalado
@@ -65,7 +66,7 @@ def nuevo_mantenimiento(equipo_id):
             fecha = date.fromisoformat(fecha_str)
         except (TypeError, ValueError):
             flash("Fecha inválida.", "danger")
-            return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=date.today())
+            return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador())
 
         firma = {
             (comp.id, request.form.get(f"accion_{comp.id}"))
@@ -106,7 +107,7 @@ def nuevo_mantenimiento(equipo_id):
             if not detalles:
                 db.session.rollback()
                 flash("Debe registrar al menos un componente.", "danger")
-                return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=date.today())
+                return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador())
 
             for d in detalles:
                 db.session.add(d)
@@ -118,13 +119,13 @@ def nuevo_mantenimiento(equipo_id):
         except Exception:
             db.session.rollback()
             flash("Error al guardar. Intente nuevamente.", "danger")
-            return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=date.today())
+            return render_template("maintenance/form.html", equipo=equipo, componentes=componentes, hoy=hoy_ecuador())
 
     return render_template(
         "maintenance/form.html",
         equipo=equipo,
         componentes=componentes,
-        hoy=date.today(),
+        hoy=hoy_ecuador(),
     )
 
 
@@ -178,7 +179,7 @@ def historial_cliente(cliente_id):
         .scalars()
         .all()
     )
-    hoy = date.today()
+    hoy = hoy_ecuador()
     # Próximo vencimiento por equipo con el mismo motor que «Críticos»
     # (ignora mantenimientos anulados y reemplazos ya superados; issue #44).
     proximos = {}
@@ -294,7 +295,7 @@ def editar_mantenimiento(mant_id):
             return render_template(
                 "maintenance/editar.html",
                 mant=mant, equipo=equipo, componentes=componentes,
-                detalles_map=detalles_map, tecnicos=tecnicos, hoy=date.today(),
+                detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
             )
 
         tecnico_id = request.form.get("tecnico_id", type=int) or mant.tecnico_id
@@ -320,7 +321,7 @@ def editar_mantenimiento(mant_id):
             return render_template(
                 "maintenance/editar.html",
                 mant=mant, equipo=equipo, componentes=componentes,
-                detalles_map=detalles_map, tecnicos=tecnicos, hoy=date.today(),
+                detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
             )
 
         try:
@@ -346,7 +347,7 @@ def editar_mantenimiento(mant_id):
             return render_template(
                 "maintenance/editar.html",
                 mant=mant, equipo=equipo, componentes=componentes,
-                detalles_map=detalles_map, tecnicos=tecnicos, hoy=date.today(),
+                detalles_map=detalles_map, tecnicos=tecnicos, hoy=hoy_ecuador(),
             )
 
     return render_template(
@@ -356,7 +357,7 @@ def editar_mantenimiento(mant_id):
         componentes=componentes,
         detalles_map=detalles_map,
         tecnicos=tecnicos,
-        hoy=date.today(),
+        hoy=hoy_ecuador(),
     )
 
 

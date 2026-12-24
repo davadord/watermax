@@ -6,6 +6,7 @@ Ahora usa el mismo cálculo que «Críticos».
 from datetime import date, timedelta
 
 from app import db
+from app.utils.fechas import hoy_ecuador
 from app.models.maintenance import DetalleMantenimiento
 
 
@@ -23,7 +24,7 @@ def _fijar_proximo(mant, fecha):
 
 
 def test_equipo_con_reemplazo_reciente_no_sale_vencido(app, factory):
-    hoy = date.today()
+    hoy = hoy_ecuador()
     filtro = factory.componente("Filtro", intervalo_nominal_meses=6)
     tipo = factory.tipo_equipo("Purificador", componentes=[filtro])
     equipo = factory.equipo(tipo, fecha_instalacion=hoy - timedelta(days=400))
@@ -39,7 +40,7 @@ def test_equipo_con_reemplazo_reciente_no_sale_vencido(app, factory):
 
 
 def test_reemplazo_anulado_no_cuenta(app, factory):
-    hoy = date.today()
+    hoy = hoy_ecuador()
     filtro = factory.componente("Filtro", intervalo_nominal_meses=6)
     tipo = factory.tipo_equipo("Purificador", componentes=[filtro])
     equipo = factory.equipo(tipo, fecha_instalacion=hoy - timedelta(days=400))

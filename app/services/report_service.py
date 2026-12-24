@@ -1,8 +1,8 @@
-from datetime import date
 from io import BytesIO
 from xml.sax.saxutils import escape
 from sqlalchemy import select, func
 from sqlalchemy.orm import joinedload
+from app.utils.fechas import hoy_ecuador
 from app import db
 from app.models.client import Zona, Cliente
 from app.models.equipment import EquipoInstalado, TipoEquipo, TipoEquipoComponente, Componente
@@ -38,7 +38,7 @@ def get_reporte_zona(zona_id: int, fecha=None, estado=None) -> dict:
     )
     equipos = db.session.execute(stmt).scalars().unique().all()
 
-    fecha_ref = fecha or date.today()
+    fecha_ref = fecha or hoy_ecuador()
     urgencias_filtro = ESTADOS_POR_FILTRO.get(estado)
     items = []
     resumen = {"total": 0, "vencidos": 0, "proximos": 0, "en_plazo": 0}
@@ -75,7 +75,7 @@ def get_reporte_zona(zona_id: int, fecha=None, estado=None) -> dict:
         "items": items,
         "resumen": resumen,
         "fecha_ref": fecha_ref,
-        "fecha_generacion": date.today(),
+        "fecha_generacion": hoy_ecuador(),
         "estado": estado,
     }
 
@@ -131,7 +131,7 @@ def get_reporte_cliente(cliente_id: int, equipo_id=None, desde=None, hasta=None)
     return {
         "cliente": cliente,
         "items": items,
-        "fecha_generacion": date.today(),
+        "fecha_generacion": hoy_ecuador(),
         "equipo_id": equipo_id,
         "desde": desde,
         "hasta": hasta,
@@ -174,7 +174,7 @@ def get_reporte_componentes_cambiados(desde, hasta, zona_id=None, cliente_id=Non
         "hasta": hasta,
         "zona_id": zona_id,
         "cliente_id": cliente_id,
-        "fecha_generacion": date.today(),
+        "fecha_generacion": hoy_ecuador(),
     }
 
 

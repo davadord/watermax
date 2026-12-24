@@ -28,6 +28,8 @@ class ProductionConfig(Config):
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL")
     SECRET_KEY = os.environ.get("SECRET_KEY")  # sin fallback — None si no está definida
     REMEMBER_COOKIE_SECURE = True  # solo por HTTPS
+    SESSION_COOKIE_SECURE = True  # issue #52: la cookie de sesión solo viaja por HTTPS
+    SESSION_COOKIE_SAMESITE = "Lax"
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
         "pool_recycle": 280,

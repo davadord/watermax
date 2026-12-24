@@ -107,7 +107,7 @@ def test_password_vacia_en_edicion_no_devuelve_error(app):
 
 def test_passwords_distintas_devuelven_error(app):
     error = _validar_usuario(
-        _form(password="abc123", confirmar="xyz789"),
+        _form(password="abc12345", confirmar="xyz78901"),
         exclude_id=None,
         es_creacion=True,
     )

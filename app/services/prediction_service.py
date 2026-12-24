@@ -1,11 +1,12 @@
 import threading
 import time
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import timedelta
 from statistics import mean
 from flask import g, has_request_context
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
+from app.utils.fechas import hoy_ecuador
 from app import db
 from app.models.maintenance import DetalleMantenimiento, Mantenimiento
 from app.models.equipment import EquipoInstalado, TipoEquipo, TipoEquipoComponente
@@ -108,7 +109,7 @@ def calcular_vencimientos(equipo, fecha_ref=None):
     fecha_ref permite proyectar al futuro (planificación). Por defecto: hoy.
     """
     resultados = []
-    hoy = fecha_ref or date.today()
+    hoy = fecha_ref or hoy_ecuador()
 
     for tec in equipo.tipo_equipo.componentes:
         comp = tec.componente

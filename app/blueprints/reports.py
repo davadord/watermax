@@ -3,6 +3,7 @@ from flask_login import login_required
 from sqlalchemy import select
 
 from datetime import date, timedelta
+from app.utils.fechas import hoy_ecuador
 from app import db
 from app.models.client import Zona, Cliente
 from app.models.equipment import EquipoInstalado
@@ -26,9 +27,9 @@ def dashboard():
     estado = request.args.get("estado", "")
     fecha_str = request.args.get("fecha")
     try:
-        fecha_ref = date.fromisoformat(fecha_str) if fecha_str else date.today()
+        fecha_ref = date.fromisoformat(fecha_str) if fecha_str else hoy_ecuador()
     except ValueError:
-        fecha_ref = date.today()
+        fecha_ref = hoy_ecuador()
     zonas = db.session.execute(select(Zona).order_by(Zona.nombre)).scalars().all()
 
     mantenimientos_hoy = []
@@ -78,7 +79,7 @@ def dashboard():
         mantenimientos_hoy=mantenimientos_hoy,
         resumen_global=resumen_global,
         resumen_zona=resumen_zona,
-        today=date.today().isoformat(),
+        today=hoy_ecuador().isoformat(),
     )
 
 
@@ -112,9 +113,9 @@ def componentes_cambiados():
     hasta_str = request.args.get("hasta")
     desde_str = request.args.get("desde")
     try:
-        hasta = date.fromisoformat(hasta_str) if hasta_str else date.today()
+        hasta = date.fromisoformat(hasta_str) if hasta_str else hoy_ecuador()
     except ValueError:
-        hasta = date.today()
+        hasta = hoy_ecuador()
     try:
         desde = date.fromisoformat(desde_str) if desde_str else hasta - timedelta(days=90)
     except ValueError:
@@ -182,7 +183,7 @@ def configurar_reporte_cliente(cliente_id):
     ).scalars().all()
     return render_template(
         "reports/configurar_cliente.html",
-        cliente=cliente, equipos=equipos, hoy=date.today().isoformat(),
+        cliente=cliente, equipos=equipos, hoy=hoy_ecuador().isoformat(),
     )
 
 
