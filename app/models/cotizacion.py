@@ -10,11 +10,11 @@ hijas entran con su propia cuenta y los roles actuales (propietario y
 administrativo), decisión del 18-dic-2026.
 """
 import secrets
-from datetime import datetime
 
 from sqlalchemy.dialects import mysql
 
 from app import db
+from app.utils.fechas import ahora_utc
 
 # MEDIUMBLOB (hasta 16 MB) en MySQL; BLOB genérico en SQLite (pruebas).
 Imagen = db.LargeBinary().with_variant(mysql.MEDIUMBLOB(), "mysql")
@@ -42,7 +42,7 @@ class Producto(db.Model):
     # Orden manual entre los «más usados» (1 = primero). Vacío = no fijado.
     orden_fijado = db.Column(db.Integer)
     activo = db.Column(db.Boolean, default=True, nullable=False)
-    creado_en = db.Column(db.DateTime, default=datetime.utcnow)
+    creado_en = db.Column(db.DateTime, default=ahora_utc)
 
     foto = db.relationship(
         "FotoProducto", back_populates="producto", uselist=False,
@@ -66,7 +66,7 @@ class FotoProducto(db.Model):
     )
     contenido = db.Column(Imagen, nullable=False)
     tipo_contenido = db.Column(db.String(40), nullable=False, default="image/jpeg")
-    creado_en = db.Column(db.DateTime, default=datetime.utcnow)
+    creado_en = db.Column(db.DateTime, default=ahora_utc)
 
     producto = db.relationship("Producto", back_populates="foto")
 
@@ -89,7 +89,7 @@ class Cotizacion(db.Model):
         db.String(32), nullable=False, unique=True,
         default=lambda: secrets.token_urlsafe(16),
     )
-    creado_en = db.Column(db.DateTime, default=datetime.utcnow)
+    creado_en = db.Column(db.DateTime, default=ahora_utc)
 
     cliente = db.relationship("Cliente")
     versiones = db.relationship(
@@ -129,7 +129,7 @@ class VersionCotizacion(db.Model):
     total = db.Column(db.Numeric(12, 2), nullable=False, default=0)
     son = db.Column(db.String(300))
     elaborada_por_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
-    creado_en = db.Column(db.DateTime, default=datetime.utcnow)
+    creado_en = db.Column(db.DateTime, default=ahora_utc)
 
     __table_args__ = (
         db.UniqueConstraint("cotizacion_id", "numero_version", name="uq_version_por_cotizacion"),
@@ -174,8 +174,8 @@ class BorradorCotizacion(db.Model):
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
     contenido = db.Column(db.Text, nullable=False, default="{}")  # JSON
     cotizacion_id = db.Column(db.Integer, db.ForeignKey("cotizaciones.id"))  # al editar
-    creado_en = db.Column(db.DateTime, default=datetime.utcnow)
-    actualizado_en = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    creado_en = db.Column(db.DateTime, default=ahora_utc)
+    actualizado_en = db.Column(db.DateTime, default=ahora_utc, onupdate=ahora_utc)
 
     usuario = db.relationship("Usuario")
     cotizacion = db.relationship("Cotizacion")
@@ -193,7 +193,7 @@ class ConfiguracionCotizador(db.Model):
     terminos_frecuentes = db.Column(db.Text)  # un término por renglón
     encabezado = db.Column(Imagen)  # PNG del membrete superior
     pie = db.Column(Imagen)  # PNG del pie
-    actualizado_en = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    actualizado_en = db.Column(db.DateTime, default=ahora_utc, onupdate=ahora_utc)
 
     @classmethod
     def actual(cls):

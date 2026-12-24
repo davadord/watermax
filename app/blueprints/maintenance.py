@@ -1,10 +1,10 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload, joinedload
 
-from app.utils.fechas import hoy_ecuador
+from app.utils.fechas import ahora_utc, hoy_ecuador
 from app import db
 from app.models.maintenance import Mantenimiento, DetalleMantenimiento
 from app.models.equipment import EquipoInstalado
@@ -161,7 +161,7 @@ def _es_envio_repetido(equipo_id, tecnico_id, fecha, firma):
     equipo, técnico, fecha y componentes/acciones, creado en los últimos
     2 minutos y no anulado.
     """
-    desde = datetime.utcnow() - VENTANA_REENVIO
+    desde = ahora_utc() - VENTANA_REENVIO
     recientes = db.session.execute(
         select(Mantenimiento)
         .where(

@@ -2,7 +2,7 @@
 Poblar BD con 500 equipos y varios años de historial de mantenimiento,
 simulando operación real, para demos y reportes (ej. componentes cambiados).
 
-Uso: python seed_operacion.py
+Uso: python scripts/seed_operacion.py
 
 Limpia y recrea: zonas, tipos de equipo, componentes, clientes, equipos,
 mantenimientos. Requiere usuarios ya creados (setup_db.py / seed previos).
@@ -13,8 +13,8 @@ from datetime import date, timedelta
 
 from faker import Faker
 
-from app import create_app, db
 from seed_guard import confirmar_seed
+from app import create_app, db
 from app.models.user import Usuario
 from app.models.client import Zona, Cliente
 from app.models.equipment import (
@@ -221,7 +221,6 @@ def seed():
 
         print("[2/3] Creando catálogo (zonas, tipos, componentes)...")
         zonas, tipos, componentes = crear_catalogo(db.session)
-        zonas_list = list(zonas.values())
         tipos_list = list(tipos.values())
 
         tipo_componentes = {

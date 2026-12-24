@@ -7,7 +7,6 @@ medio armar sigue ahí al volver (RF-10). Los importes se guardan como texto
 para no perder centavos al pasar por JSON.
 """
 import json
-from datetime import datetime
 
 from sqlalchemy import func, select
 
@@ -18,7 +17,7 @@ from app.models.cotizacion import (
 )
 from app.services.calculo_cotizacion import a_decimal, calcular, redondear
 
-from app.utils.fechas import HORA_ECUADOR, hoy_ecuador  # noqa: F401  (reexportados)
+from app.utils.fechas import HORA_ECUADOR, ahora_utc, hoy_ecuador  # noqa: F401  (reexportados)
 
 # Textos frecuentes confirmados por David el 18-dic-2026. Se usan mientras la
 # configuración del cotizador no tenga los suyos.
@@ -82,7 +81,7 @@ def leer(borrador):
 
 def guardar(borrador, datos):
     borrador.contenido = json.dumps(datos, ensure_ascii=False)
-    borrador.actualizado_en = datetime.utcnow()
+    borrador.actualizado_en = ahora_utc()
     db.session.commit()
 
 

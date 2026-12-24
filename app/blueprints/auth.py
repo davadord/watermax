@@ -1,9 +1,10 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import login_user, logout_user, login_required, current_user
-from datetime import datetime, timedelta
+from datetime import timedelta
 from sqlalchemy import select
 
 from app import db
+from app.utils.fechas import ahora_utc
 from app.models.user import Usuario
 
 auth_bp = Blueprint("auth", __name__)
@@ -30,7 +31,7 @@ def intentar_login(user, password, ahora=None):
     Retorna uno de los códigos LOGIN_*. El caller decide qué hacer con cada uno
     (flash, login_user, commit).
     """
-    ahora = ahora or datetime.utcnow()
+    ahora = ahora or ahora_utc()
 
     if user is None:
         return LOGIN_CREDENCIALES_INVALIDAS

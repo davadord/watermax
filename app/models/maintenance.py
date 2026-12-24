@@ -1,6 +1,5 @@
-from app.utils.fechas import hoy_ecuador
+from app.utils.fechas import ahora_utc, hoy_ecuador
 from app import db
-from datetime import datetime
 
 
 class Mantenimiento(db.Model):
@@ -13,7 +12,7 @@ class Mantenimiento(db.Model):
     observaciones = db.Column(db.Text)
     completado = db.Column(db.Boolean, default=False)
     motivo_anulacion = db.Column(db.String(200), nullable=True)
-    creado_en = db.Column(db.DateTime, default=datetime.utcnow)
+    creado_en = db.Column(db.DateTime, default=ahora_utc)
     detalles = db.relationship("DetalleMantenimiento", backref="mantenimiento", lazy=True)
     tecnico = db.relationship("Usuario", foreign_keys=[tecnico_id])
 

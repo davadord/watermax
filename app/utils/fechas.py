@@ -11,3 +11,8 @@ HORA_ECUADOR = timezone(timedelta(hours=-5))
 
 def hoy_ecuador():
     return datetime.now(HORA_ECUADOR).date()
+
+
+def ahora_utc():
+    """Fecha y hora UTC sin zona, como se guardan en la base (creado_en, etc.)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)

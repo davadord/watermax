@@ -5,10 +5,13 @@ Esos scripts BORRAN datos. Para evitar correrlos por error contra la base real
 (por ejemplo en PythonAnywhere), exigen la variable de entorno
 WATERMAX_PERMITIR_SEED=si y muestran a qué servidor de base de datos apuntan.
 
-Uso:  WATERMAX_PERMITIR_SEED=si python seed_demo.py
+Uso:  WATERMAX_PERMITIR_SEED=si python scripts/seed_demo.py
 """
 import os
 import sys
+
+# Permite «from app import …» al correr los scripts desde scripts/.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 VARIABLE = "WATERMAX_PERMITIR_SEED"
 
